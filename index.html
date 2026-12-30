@@ -1,0 +1,3806 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reise- &amp; Shooting-Karten-Animator (4K)</title>
+
+  <!-- Offline MP4 Muxer for Frame-by-Frame WebCodecs Export (4K) -->
+  <script src="mp4-muxer.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #18181b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #52525b;
+    }
+
+    #mainCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #mainCanvas:active {
+      cursor: grabbing;
+    }
+
+    @keyframes pulse-rec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .animate-rec {
+      animation: pulse-rec 1.1s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans h-screen w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- Top Header Bar -->
+  <header class="h-14 bg-zinc-900/95 border-b border-zinc-800 px-4 flex items-center justify-between shrink-0 z-30">
+    <div class="flex items-center gap-3">
+      <button id="toggleSidebarBtn" title="Einstellungen ein-/ausblenden" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-red-700/90 flex items-center justify-center shadow-inner border border-amber-400/40">
+          <svg class="w-4 h-4 text-amber-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+        </span>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-zinc-100 leading-tight">Reise-Karten-Animator</h1>
+          <p class="text-[11px] text-zinc-400 hidden sm:block">Moderne Karten · Hoch- &amp; Querformat · bis 4K MP4</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Live REC Indicator -->
+      <div id="recBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-full bg-red-950/90 border border-red-600/60 text-red-200 text-xs font-semibold">
+        <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-rec"></span>
+        <span id="recPercent">REC 0%</span>
+      </div>
+
+      <button id="openEditorBtn" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-200 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+        <span>Orte bearbeiten</span>
+      </button>
+
+      <button id="exportVideoBtn" class="px-3.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-red-900/30 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="6" />
+        </svg>
+        <span id="exportBtnText">Video exportieren</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Export Progress Banner (shown only while recording) -->
+  <div id="exportProgressBanner" class="hidden bg-zinc-900 border-b border-red-900/60 px-4 py-2 shrink-0 z-20">
+    <div class="max-w-5xl mx-auto flex items-center gap-3">
+      <span class="text-xs font-semibold text-red-400 shrink-0">Video-Export läuft...</span>
+      <div class="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden">
+        <div id="exportProgressBar" class="h-full bg-red-600 transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <span id="exportProgressLabel" class="text-xs font-mono text-zinc-300 w-12 text-right">0%</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 overflow-hidden relative">
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="sidebar" class="w-72 sm:w-80 bg-zinc-900 border-r border-zinc-800 overflow-y-auto shrink-0 p-4 space-y-5 transition-all duration-200 z-20">
+
+      <!-- Social Media Links -->
+      <div class="pb-4 border-b border-zinc-800 space-y-2.5">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Social Media</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <a href="https://www.instagram.com/fs_fotografie/" target="_blank" rel="noopener noreferrer" title="Instagram: @fs_fotografie"
+             class="flex flex-col items-center justify-center gap-1 px-1.5 py-2.5 rounded-xl bg-zinc-950/60 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white transition min-w-0">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="5"></rect>
+              <circle cx="12" cy="12" r="4"></circle>
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span class="text-[11px] font-medium truncate w-full text-center">fs_fotografie</span>
+          </a>
+
+          <a href="https://www.youtube.com/@cosplayfotografie" target="_blank" rel="noopener noreferrer" title="YouTube: @cosplayfotografie"
+             class="flex flex-col items-center justify-center gap-1 px-1.5 py-2.5 rounded-xl bg-zinc-950/60 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white transition min-w-0">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M22.5 7.2a2.7 2.7 0 0 0-1.9-1.9C18.9 4.8 12 4.8 12 4.8s-6.9 0-8.6.5A2.7 2.7 0 0 0 1.5 7.2 28.4 28.4 0 0 0 1 12a28.4 28.4 0 0 0 .5 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 8.6.5 8.6.5s6.9 0 8.6-.5a2.7 2.7 0 0 0 1.9-1.9A28.4 28.4 0 0 0 23 12a28.4 28.4 0 0 0-.5-4.8ZM9.8 15.1V8.9l5.7 3.1-5.7 3.1Z"></path>
+            </svg>
+            <span class="text-[11px] font-medium truncate w-full text-center">YouTube</span>
+          </a>
+
+          <a href="https://www.instagram.com/cosplayfotografie/" target="_blank" rel="noopener noreferrer" title="Instagram: @cosplayfotografie"
+             class="flex flex-col items-center justify-center gap-1 px-1.5 py-2.5 rounded-xl bg-zinc-950/60 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white transition min-w-0">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="5"></rect>
+              <circle cx="12" cy="12" r="4"></circle>
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span class="text-[11px] font-medium truncate w-full text-center">cosplayfotografie</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Export Format & Resolution (Hochformat / Querformat bis 4K) -->
+      <div class="space-y-2.5">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">Video-Format &amp; Auflösung</label>
+        <div class="grid grid-cols-4 gap-1">
+          <button data-format="16:9" class="format-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-red-700 text-white border border-red-500 transition">16:9<br><span class="text-[9px] opacity-80">Quer</span></button>
+          <button data-format="9:16" class="format-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">9:16<br><span class="text-[9px] opacity-70">Hoch</span></button>
+          <button data-format="4:5" class="format-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">4:5<br><span class="text-[9px] opacity-70">Insta</span></button>
+          <button data-format="1:1" class="format-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">1:1<br><span class="text-[9px] opacity-70">Quad.</span></button>
+        </div>
+
+        <select id="resolutionSelect" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-red-600 cursor-pointer">
+          <optgroup label="Querformat (16:9)">
+            <option value="1280x720">1280 × 720 (HD Querformat)</option>
+            <option value="1920x1080" selected>1920 × 1080 (Full HD Querformat)</option>
+            <option value="3840x2160">3840 × 2160 (4K UHD Querformat)</option>
+          </optgroup>
+          <optgroup label="Hochformat (9:16)">
+            <option value="720x1280">720 × 1280 (Reels / TikTok HD)</option>
+            <option value="1080x1920">1080 × 1920 (Full HD Hochformat)</option>
+            <option value="2160x3840">2160 × 3840 (4K UHD Hochformat)</option>
+          </optgroup>
+          <optgroup label="Social / Quadrat">
+            <option value="1080x1350">1080 × 1350 (4:5 Instagram Feed)</option>
+            <option value="1080x1080">1080 × 1080 (1:1 Quadrat)</option>
+          </optgroup>
+        </select>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label for="fpsSelect" class="block text-[10px] text-zinc-400 mb-1">FPS</label>
+            <select id="fpsSelect" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-red-600 cursor-pointer">
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+          <div>
+            <label for="exportFormatSelect" class="block text-[10px] text-zinc-400 mb-1">Container</label>
+            <select id="exportFormatSelect" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-red-600 cursor-pointer">
+              <option value="auto" selected>Auto (MP4)</option>
+              <option value="mp4">MP4 (H.264)</option>
+              <option value="webm">WebM (VP9)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-lg bg-zinc-950/75 border border-zinc-800 space-y-1 text-[11px]">
+          <div class="flex justify-between">
+            <span class="text-zinc-400">Gesamtdauer:</span>
+            <span id="exportTotalDurLabel" class="font-mono font-semibold text-amber-400">0.0 s</span>
+          </div>
+          <div id="codecSupportNote" class="text-[10px] text-zinc-400 leading-snug">Prüfe Browser-Codecs…</div>
+        </div>
+      </div>
+
+      <!-- Map Style Selector (100% API-Key-Free, Verified No-Watermark) -->
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Kartenstil (100 % API-Key-frei)</label>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button data-style="light" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-red-900/50 text-red-100 border border-red-500/70 transition flex items-center justify-between">
+            <span>Minimal Light (Clean)</span>
+            <span class="text-[10px] text-amber-300/90">Standard</span>
+          </button>
+          <button data-style="dark" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>Modern Dark (Clean)</span>
+            <span class="text-[10px] text-zinc-400">Dark</span>
+          </button>
+          <button data-style="topo" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>Modern Topo (Esri)</span>
+            <span class="text-[10px] text-zinc-400">Terrain</span>
+          </button>
+          <button data-style="street" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>Modern Street (Esri)</span>
+            <span class="text-[10px] text-zinc-400">Straßen</span>
+          </button>
+          <button data-style="satellite" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>Satellit (Esri)</span>
+            <span class="text-[10px] text-zinc-400">Luftbild</span>
+          </button>
+          <button data-style="osm" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>OpenStreetMap (DE)</span>
+            <span class="text-[10px] text-zinc-400">Detail</span>
+          </button>
+          <button data-style="opentopo" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>OpenTopoMap</span>
+            <span class="text-[10px] text-zinc-400">Relief</span>
+          </button>
+          <button data-style="natgeo" class="style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between">
+            <span>Indiana Jones / NatGeo</span>
+            <span class="text-[10px] text-zinc-400">Klassik</span>
+          </button>
+        </div>
+
+        <!-- Optional Raster Reference Labels for Clean Light / Dark / Satellite -->
+        <label id="pergamentLabelsWrap" class="flex items-center gap-2 mt-2 cursor-pointer text-xs text-zinc-300">
+          <input id="pergamentLabelsToggle" type="checkbox" class="w-4 h-4 rounded accent-red-600" />
+          <span>Zusätzliche Karten-Orte (Raster)</span>
+        </label>
+      </div>
+
+      <!-- Route Mode Switcher -->
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Routen-Modus</label>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-route="direct" class="route-btn py-2 px-2 rounded-lg text-xs font-medium bg-red-700 text-white border border-red-500 transition">Direkt<br><span class="text-[10px] opacity-80">Ort zu Ort</span></button>
+          <button data-route="homebase" class="route-btn py-2 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">Heimatbasis<br><span class="text-[10px] opacity-70">Berlin</span></button>
+        </div>
+        <p class="text-[11px] text-zinc-500 mt-1.5">Bei „Heimatbasis“ fährt die Route zwischen getrennten Terminen zurück nach Berlin.</p>
+      </div>
+
+      <!-- Sliders -->
+      <div class="space-y-4 pt-2 border-t border-zinc-800">
+        <!-- Speed -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Geschwindigkeit</span>
+            <span id="speedVal" class="text-amber-400 font-mono">1.2x</span>
+          </div>
+          <input id="speedSlider" type="range" min="0.4" max="4.0" step="0.1" value="1.2" class="w-full accent-red-600 cursor-pointer" />
+        </div>
+
+        <!-- Stop Wait / Dwell Duration -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Wartezeit pro Ort</span>
+            <span id="stopWaitVal" class="text-amber-400 font-mono">0.0 s</span>
+          </div>
+          <input id="stopWaitSlider" type="range" min="0.0" max="5.0" step="0.1" value="0.0" class="w-full accent-red-600 cursor-pointer" />
+          <p class="text-[10px] text-zinc-500 mt-1">Pausiert pro Stopp (Orte mit Foto nutzen die Foto-Anzeigedauer).</p>
+        </div>
+
+        <!-- Map Zoom Factor (Mobile / Detail) -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Karten-Zoom (Faktor)</span>
+            <span id="zoomFactorVal" class="text-amber-400 font-mono">1.0×</span>
+          </div>
+          <input id="zoomFactorSlider" type="range" min="0.5" max="10.0" step="0.1" value="1.0" class="w-full accent-red-600 cursor-pointer" />
+          <div class="grid grid-cols-4 gap-1 mt-1.5">
+            <button type="button" data-zoomfactor="1.0" class="zoomfactor-btn py-1 rounded-md text-[10px] font-mono bg-red-700 text-white border border-red-500 transition">1.0×</button>
+            <button type="button" data-zoomfactor="2.0" class="zoomfactor-btn py-1 rounded-md text-[10px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">2.0×</button>
+            <button type="button" data-zoomfactor="5.0" class="zoomfactor-btn py-1 rounded-md text-[10px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">5.0×</button>
+            <button type="button" data-zoomfactor="10.0" class="zoomfactor-btn py-1 rounded-md text-[10px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">10.0×</button>
+          </div>
+          <p class="text-[10px] text-zinc-500 mt-1">Bis 10.0× näher (z. B. 1.5×–3.0× für Handy-Hochformat).</p>
+        </div>
+
+        <!-- Dynamic Zoom -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Dynamischer Zoom</span>
+            <span id="zoomVal" class="text-amber-400 font-mono">75%</span>
+          </div>
+          <input id="zoomSlider" type="range" min="0" max="100" step="5" value="75" class="w-full accent-red-600 cursor-pointer" />
+        </div>
+
+        <!-- Vintage Filter Strength -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Vintage-Filter (Sepia &amp; Vignette)</span>
+            <span id="vintageVal" class="text-amber-400 font-mono">0%</span>
+          </div>
+          <input id="vintageSlider" type="range" min="0" max="100" step="5" value="0" class="w-full accent-red-600 cursor-pointer" />
+        </div>
+
+        <!-- Trail Mode -->
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1.5">Linien-Schweif</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-trail="keep" class="trail-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-red-700 text-white border border-red-500 transition">Alle behalten</button>
+            <button data-trail="fade" class="trail-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">Verblassen</button>
+          </div>
+        </div>
+
+        <!-- Route Line Color -->
+        <div>
+          <div class="flex justify-between items-center text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Linien-Farbe</span>
+            <span id="routeColorVal" class="text-amber-400 font-mono uppercase">#dc2626</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="routeColorPicker" type="color" value="#dc2626" class="w-8 h-7 rounded bg-zinc-800 border border-zinc-700 cursor-pointer p-0.5 shrink-0" title="Eigene Farbe wählen" />
+            <button type="button" data-color="#dc2626" class="routecolor-btn w-6 h-6 rounded-full border-2 border-white/90 transition" style="background:#dc2626" title="Rot"></button>
+            <button type="button" data-color="#ea580c" class="routecolor-btn w-6 h-6 rounded-full border border-zinc-600 transition" style="background:#ea580c" title="Orange"></button>
+            <button type="button" data-color="#eab308" class="routecolor-btn w-6 h-6 rounded-full border border-zinc-600 transition" style="background:#eab308" title="Gold"></button>
+            <button type="button" data-color="#0284c7" class="routecolor-btn w-6 h-6 rounded-full border border-zinc-600 transition" style="background:#0284c7" title="Blau"></button>
+            <button type="button" data-color="#16a34a" class="routecolor-btn w-6 h-6 rounded-full border border-zinc-600 transition" style="background:#16a34a" title="Grün"></button>
+            <button type="button" data-color="#db2777" class="routecolor-btn w-6 h-6 rounded-full border border-zinc-600 transition" style="background:#db2777" title="Pink"></button>
+          </div>
+        </div>
+
+        <!-- Route Line Width -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Linien-Dicke</span>
+            <span id="routeWidthVal" class="text-amber-400 font-mono">4.4 px</span>
+          </div>
+          <input id="routeWidthSlider" type="range" min="1.5" max="12.0" step="0.5" value="4.4" class="w-full accent-red-600 cursor-pointer" />
+        </div>
+
+        <!-- Map Text / Label Size (keeps town names big on phones & in 4K) -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Karten-Schriftgröße</span>
+            <span id="mapTextScaleVal" class="text-amber-400 font-mono">1.6×</span>
+          </div>
+          <input id="mapTextScaleSlider" type="range" min="0.8" max="3.0" step="0.1" value="1.6" class="w-full accent-red-600 cursor-pointer" />
+          <p class="text-[10px] text-zinc-500 mt-1">Vergrößert Ortsnamen auf der Karte (ideal für Handy-Videos &amp; 4K-Export).</p>
+        </div>
+
+        <!-- City Display / HUD Scale -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Städte-Anzeige (Größe)</span>
+            <span id="hudScaleVal" class="text-amber-400 font-mono">1.0×</span>
+          </div>
+          <input id="hudScaleSlider" type="range" min="0.7" max="2.2" step="0.1" value="1.0" class="w-full accent-red-600 cursor-pointer" />
+        </div>
+
+        <!-- Finale Overview Section (Gesamtansicht am Ende) -->
+        <div class="pt-3 border-t border-zinc-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">Gesamtansicht am Ende</label>
+            <label class="flex items-center gap-1.5 cursor-pointer text-xs text-zinc-200">
+              <input id="showFinaleToggle" type="checkbox" checked class="w-4 h-4 rounded accent-red-600" />
+              <span>Aktiv</span>
+            </label>
+          </div>
+
+          <div id="finaleOptionsWrap" class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300 font-medium">Zoom-out Dauer</span>
+                <span id="finaleZoomVal" class="text-amber-400 font-mono">2.8 s</span>
+              </div>
+              <input id="finaleZoomSlider" type="range" min="1.0" max="6.0" step="0.2" value="2.8" class="w-full accent-red-600 cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300 font-medium">Haltedauer Gesamtansicht</span>
+                <span id="finaleHoldVal" class="text-amber-400 font-mono">3.0 s</span>
+              </div>
+              <input id="finaleHoldSlider" type="range" min="1.0" max="10.0" step="0.5" value="3.0" class="w-full accent-red-600 cursor-pointer" />
+            </div>
+
+            <button id="previewFinaleBtn" type="button" class="w-full px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-100 transition">
+              Gesamtansicht jetzt testen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Photo Popups Section -->
+      <div class="space-y-3 pt-3 border-t border-zinc-800">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">Foto-Popups pro Stopp</label>
+          <span id="photoCountBadge" class="px-2 py-0.5 rounded-full bg-zinc-800 text-amber-300 text-[10px] font-mono">0 Fotos</span>
+        </div>
+
+        <button id="openPhotoManagerBtn" class="w-full px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-amber-200 transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>Fotos für Stopps verwalten</span>
+        </button>
+
+        <!-- Photo Duration Slider -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-zinc-300 font-medium">Foto-Anzeigedauer</span>
+            <span id="photoDurVal" class="text-amber-400 font-mono">2.0 s</span>
+          </div>
+          <input id="photoDurSlider" type="range" min="0.5" max="6.0" step="0.5" value="2.0" class="w-full accent-red-600 cursor-pointer" />
+        </div>
+
+        <!-- Photo Size Selector -->
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1.5">Foto-Größe</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-photosize="small" class="photosize-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">Klein</button>
+            <button data-photosize="medium" class="photosize-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-red-700 text-white border border-red-500 transition">Mittel</button>
+            <button data-photosize="large" class="photosize-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition">Groß</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1.5 text-xs">
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Stopps:</span>
+          <span id="statCount" class="font-semibold text-zinc-200">16</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Verschiedene Orte:</span>
+          <span id="statUnique" class="font-semibold text-zinc-200">16</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Gesamtstrecke:</span>
+          <span id="statTotalKm" class="font-semibold text-amber-400">0 km</span>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Center Stage & Playback Controls -->
+    <main class="flex-1 flex flex-col min-w-0 bg-zinc-950 relative">
+
+      <!-- Centered Stage Area -->
+      <div id="stageWrapper" class="flex-1 flex items-center justify-center p-3 sm:p-6 min-h-0 overflow-hidden">
+        <div id="stageContainer" class="relative bg-zinc-900 rounded-xl overflow-hidden shadow-2xl shadow-black/80 border border-zinc-800 transition-all duration-200">
+          <canvas id="mainCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Bottom Playback Bar -->
+      <div class="bg-zinc-900/95 border-t border-zinc-800 px-4 py-3 shrink-0 z-20">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center gap-3">
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="playPauseBtn" class="w-10 h-10 rounded-full bg-red-700 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition" title="Abspielen / Pause">
+              <svg id="playIcon" class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg id="pauseIcon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+              </svg>
+            </button>
+            <button id="resetBtn" class="p-2.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition" title="Zurück zum Start">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex-1 w-full flex items-center gap-3">
+            <span id="scrubberLabel" class="text-xs font-mono text-zinc-300 w-20 shrink-0 text-right">1 / 16</span>
+            <input id="scrubber" type="range" min="0" max="15" step="0.01" value="0" class="flex-1 accent-red-600 cursor-pointer" />
+            <span id="currentStopPreview" class="text-xs text-amber-300 font-medium truncate w-48 hidden md:block">01.01.2026 – Berlin</span>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs sm:text-sm font-medium shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    Nachricht
+  </div>
+
+  <!-- "Orte bearbeiten" Modal -->
+  <div id="editorModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-100">Shooting-Orte bearbeiten</h2>
+          <p class="text-xs text-zinc-400">Format: <code class="text-amber-300">TT.MM.JJJJ – Ort</code> (eine Zeile pro Termin, geeignet für 150–200+ Zeilen)</p>
+        </div>
+        <button id="closeEditorBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex-1 flex flex-col min-h-0 space-y-3">
+        <textarea id="locationsTextarea" rows="14" class="w-full flex-1 bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs sm:text-sm font-mono text-zinc-200 focus:outline-none focus:border-red-600 resize-none"></textarea>
+
+        <!-- Geocoding Progress Bar -->
+        <div id="geocodeProgressWrap" class="hidden space-y-1.5">
+          <div class="flex justify-between text-xs text-zinc-300">
+            <span id="geocodeStatusText">Suche unbekannte Orte über OpenStreetMap...</span>
+            <span id="geocodeCountText">0 / 0</span>
+          </div>
+          <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+            <div id="geocodeProgressBar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 border-t border-zinc-800 bg-zinc-900/80 flex flex-wrap items-center justify-between gap-2">
+        <button id="geocodeBtn" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-amber-300 transition">
+          Unbekannte Orte automatisch suchen (OSM)
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancelEditorBtn" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition">Abbrechen</button>
+          <button id="applyLocationsBtn" class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-xs font-semibold text-white transition">Übernehmen &amp; Starten</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- "Fotos für Stopps verwalten" Modal -->
+  <div id="photoModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-100">Fotos für Stopps verwalten</h2>
+          <p class="text-xs text-zinc-400">Ordne einzelnen Stopps ein Foto zu – es erscheint als Vintage-Polaroid direkt neben dem Punkt.</p>
+        </div>
+        <button id="closePhotoModalBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Top Action Bar -->
+      <div class="px-5 py-3 bg-zinc-950/70 border-b border-zinc-800 flex flex-wrap items-center gap-2">
+        <button id="generateDemoPhotosBtn" class="px-3 py-1.5 rounded-lg bg-amber-700/80 hover:bg-amber-600 text-amber-50 text-xs font-semibold transition flex items-center gap-1.5">
+          <span>Demo-Fotos erzeugen</span>
+        </button>
+        <label class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-medium cursor-pointer transition flex items-center gap-1.5">
+          <span>Mehrfach-Upload (Auto-Zuordnung)</span>
+          <input id="multiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+        </label>
+        <button id="clearAllPhotosBtn" class="ml-auto px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-900/70 border border-zinc-700 text-zinc-300 hover:text-red-200 text-xs font-medium transition">
+          Alle Fotos entfernen
+        </button>
+        <label class="w-full flex items-center gap-2 pt-1 cursor-pointer text-[11px] text-zinc-400">
+          <input id="useFileDateFallback" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-red-600" />
+          <span>Falls kein EXIF-Aufnahmedatum vorhanden ist, Datei-Änderungsdatum als Fallback nutzen</span>
+        </label>
+      </div>
+
+      <!-- Scrollable Stop List -->
+      <div id="photoStopsList" class="p-4 flex-1 overflow-y-auto space-y-2 min-h-0"></div>
+
+      <div class="px-5 py-3.5 border-t border-zinc-800 bg-zinc-900/90 flex items-center justify-between gap-3">
+        <span class="text-[11px] text-zinc-400">Auto-Zuordnung beim Mehrfach-Upload: 1. EXIF-Erstellungsdatum · 2. Datum im Dateinamen · 3. Datei-Datum (optional) · 4. Ortsname.</span>
+        <button id="donePhotoModalBtn" class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-xs font-semibold text-white transition shrink-0">Fertig</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline 4K Export Progress Modal -->
+  <div id="exportModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div>
+        <h2 class="text-base font-semibold text-zinc-100">Video-Export läuft</h2>
+        <p id="exportModalStatus" class="text-xs text-zinc-400 mt-1">Initialisiere Encoder &amp; lade Kartenkacheln…</p>
+      </div>
+      <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+        <div id="exportProgressFill" class="h-full bg-red-600 transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <div class="flex items-center justify-between text-xs font-mono text-zinc-300">
+        <span id="exportProgressPct">0%</span>
+        <span id="exportProgressTime">Frame 0 / 0</span>
+      </div>
+      <div class="flex justify-end pt-1">
+        <button id="cancelExportBtn" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PRELOADED COORDINATES (16 GERMAN STATE CAPITALS – ANONYMIZED DEMO)
+    // =========================================================================
+    const KNOWN_COORDS = {
+      "berlin": [52.5200, 13.4050],
+      "bremen": [53.0793, 8.8017],
+      "dresden": [51.0504, 13.7373],
+      "düsseldorf": [51.2277, 6.7735],
+      "erfurt": [50.9848, 11.0299],
+      "hamburg": [53.5511, 9.9937],
+      "hannover": [52.3759, 9.7320],
+      "kiel": [54.3233, 10.1228],
+      "magdeburg": [52.1205, 11.6276],
+      "mainz": [49.9929, 8.2473],
+      "münchen": [48.1351, 11.5820],
+      "potsdam": [52.3906, 13.0645],
+      "saarbrücken": [49.2402, 6.9969],
+      "schwerin": [53.6355, 11.4012],
+      "stuttgart": [48.7758, 9.1829],
+      "wiesbaden": [50.0782, 8.2398]
+    };
+
+    const HOMEBASE = {
+      city: "Berlin",
+      lat: 52.5200,
+      lng: 13.4050
+    };
+
+    const DEFAULT_RAW_TEXT = `01.01.2026 – Berlin
+15.01.2026 – Potsdam
+01.02.2026 – Schwerin
+15.02.2026 – Kiel
+01.03.2026 – Hamburg
+15.03.2026 – Bremen
+01.04.2026 – Hannover
+15.04.2026 – Magdeburg
+01.05.2026 – Dresden
+15.05.2026 – Erfurt
+01.06.2026 – Düsseldorf
+15.06.2026 – Wiesbaden
+01.07.2026 – Mainz
+15.07.2026 – Saarbrücken
+01.08.2026 – Stuttgart
+15.08.2026 – München`;
+
+    // =========================================================================
+    // 2. 100% API-KEY-FREE, CORS-ENABLED MAP TILE SOURCES
+    // =========================================================================
+    const MAP_STYLES = {
+      topo: {
+        name: 'Modern Topo (Esri)',
+        url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`,
+        refUrl: null,
+        maxZoom: 16,
+        baseSepia: 0.45,
+        parchmentTint: 'rgba(165, 120, 58, 0.12)',
+        bg: '#f2f1ec',
+        isDark: false,
+        attribution: '© Esri, HERE, Garmin, © OSM'
+      },
+      street: {
+        name: 'Modern Street (Esri)',
+        url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
+        refUrl: null,
+        maxZoom: 16,
+        baseSepia: 0.35,
+        parchmentTint: 'rgba(180, 140, 82, 0.14)',
+        bg: '#f3f1e9',
+        isDark: false,
+        attribution: '© Esri, HERE, Garmin, © OSM'
+      },
+      light: {
+        name: 'Minimal Light (Esri)',
+        url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`,
+        refUrl: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/${z}/${y}/${x}`,
+        maxZoom: 15,
+        baseSepia: 0.35,
+        parchmentTint: 'rgba(196, 160, 102, 0.22)',
+        bg: '#f0f0f0',
+        isDark: false,
+        attribution: '© Esri, HERE, Garmin, © OSM'
+      },
+      dark: {
+        name: 'Modern Dark (Esri)',
+        url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${y}/${x}`,
+        refUrl: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/${z}/${y}/${x}`,
+        maxZoom: 15,
+        baseSepia: 0.30,
+        parchmentTint: 'rgba(120, 85, 42, 0.14)',
+        bg: '#262626',
+        isDark: true,
+        attribution: '© Esri, HERE, Garmin, © OSM'
+      },
+      satellite: {
+        name: 'Satellit + Orte (Esri)',
+        url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+        refUrl: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${y}/${x}`,
+        maxZoom: 17,
+        baseSepia: 0.30,
+        parchmentTint: 'rgba(140, 105, 52, 0.12)',
+        bg: '#0f172a',
+        isDark: true,
+        attribution: '© Esri, Maxar, Earthstar Geographics'
+      },
+      osm: {
+        name: 'OpenStreetMap (DE)',
+        url: (z, x, y) => `https://tile.openstreetmap.de/${z}/${x}/${y}.png`,
+        refUrl: null,
+        maxZoom: 16,
+        baseSepia: 0.32,
+        parchmentTint: 'rgba(170, 130, 75, 0.10)',
+        bg: '#e6e2d8',
+        isDark: false,
+        attribution: '© OpenStreetMap-Mitwirkende'
+      },
+      opentopo: {
+        name: 'OpenTopoMap',
+        url: (z, x, y) => `https://a.tile.opentopomap.org/${z}/${x}/${y}.png`,
+        refUrl: null,
+        maxZoom: 15,
+        baseSepia: 0.42,
+        parchmentTint: 'rgba(165, 120, 58, 0.12)',
+        bg: '#e8e6d8',
+        isDark: false,
+        attribution: '© OpenTopoMap (CC-BY-SA), © OSM'
+      },
+      natgeo: {
+        name: 'Indiana Jones / NatGeo',
+        url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/${z}/${y}/${x}`,
+        refUrl: null,
+        maxZoom: 12,
+        baseSepia: 0.48,
+        parchmentTint: 'rgba(175, 128, 62, 0.16)',
+        bg: '#d9ccb4',
+        isDark: false,
+        isClassic: true,
+        attribution: '© Esri, National Geographic'
+      }
+    };
+
+    const FALLBACK_OSM_URL = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+
+    // =========================================================================
+    // 3. APPLICATION STATE & ROUTE DATA
+    // =========================================================================
+    let rawStops = [];      // Original parsed shooting stops (56)
+    let routeNodes = [];    // Expanded nodes (same as rawStops in direct mode, or includes homebase returns)
+    let segments = [];      // Segments between consecutive routeNodes
+    let cumulativeKm = [];
+    const stopPhotos = new Map(); // shootIndex (1..N) -> { img: HTMLImageElement, dataUrl: string, name: string }
+
+    const state = {
+      isPlaying: false,
+      progress: 0,          // 0 .. routeNodes.length - 1
+      speed: 1.2,
+      mapZoomFactor: 1.0,   // Linear zoom multiplier (0.5x .. 10.0x) converted via Math.log2()
+      mapTextScale: 1.6,    // Scales baked-in map labels & city pill badges (0.8x .. 3.0x)
+      hudScale: 1.0,        // Scale multiplier for bottom-left city HUD card (0.7x .. 2.2x)
+      dynamicZoom: 0.75,
+      vintageStrength: 0.0, // Default: crisp modern map (user can dial up sepia/vignette)
+      mapStyle: 'light',
+      showPergamentLabels: false, // Clean vector-like look: only our crisp canvas pill labels by default
+      routeMode: 'direct',  // 'direct' | 'homebase'
+      trailMode: 'keep',    // 'keep' | 'fade'
+      routeColor: '#dc2626',
+      routeWidth: 4.4,
+      format: '16:9',       // '16:9' | '9:16' | '4:5' | '1:1'
+      exportWidth: 1920,
+      exportHeight: 1080,
+      exportFps: 30,
+      exportFormat: 'auto', // 'auto' | 'mp4' | 'webm'
+      exportCancel: false,
+      isRecording: false,
+      lastFrameTime: 0,
+      camLat: 52.5200,
+      camLng: 13.4050,
+      camZoom: 8.6,
+      manualPan: false,
+      // Photo Popup, Stop Wait & Finale Overview State
+      stopWaitDuration: 0.0,    // Dwell seconds at stops without photo
+      photoDuration: 2.0,       // Hold seconds
+      photoFadeDur: 0.25,       // Pop-in & Fade-out seconds
+      photoSize: 'medium',      // 'small' | 'medium' | 'large'
+      showFinale: true,         // Show full route overview at the end of the animation
+      finaleZoomDuration: 2.8,  // Smooth zoom-out duration in seconds
+      finaleHoldDuration: 3.0,  // Hold overview duration in seconds
+      phase: 'travel',          // 'travel' | 'wait' | 'photo' | 'finaleZoom' | 'finaleHold'
+      waitTimer: 0,
+      triggeredWaitNodes: new Set(),
+      photoTimer: 0,
+      activePhotoNodeIdx: -1,
+      triggeredPhotoNodes: new Set(),
+      finaleTimer: 0,
+      finaleStartCam: { lat: 51.0, lng: 12.0, zoom: 8.6 },
+      finaleTargetCam: { lat: 51.0, lng: 12.0, zoom: 6.0 }
+    };
+
+    // Canvas & Tile Cache
+    let canvas = null;
+    let ctx = null;
+    let lastHudIgRect = null;
+    let needsRedraw = true;
+    const tileCache = new Map();
+    const MAX_CACHE_SIZE = 900; // Larger cache for crisp 4K offline rendering
+    const CUSTOM_COORDS_KEY = 'ij_animator_custom_coords_v1';
+
+    function markDirty() {
+      needsRedraw = true;
+    }
+
+    function loadSavedCustomCoords() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_COORDS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          for (const [k, v] of Object.entries(parsed)) {
+            if (Array.isArray(v) && v.length === 2 && Number.isFinite(v[0]) && Number.isFinite(v[1])) {
+              KNOWN_COORDS[k.toLowerCase()] = [v[0], v[1]];
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('localStorage konnte nicht gelesen werden:', err);
+      }
+    }
+
+    function saveCustomCoord(key, coords) {
+      try {
+        const raw = localStorage.getItem(CUSTOM_COORDS_KEY);
+        const existing = raw ? JSON.parse(raw) : {};
+        existing[key.toLowerCase()] = coords;
+        localStorage.setItem(CUSTOM_COORDS_KEY, JSON.stringify(existing));
+      } catch (err) {
+        console.warn('localStorage konnte nicht gespeichert werden:', err);
+      }
+    }
+
+    // MediaRecorder
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    // =========================================================================
+    // 4. WEB MERCATOR PROJECTION & TILE ENGINE (PURE HTML5 2D CANVAS)
+    // =========================================================================
+    const TILE_SIZE = 256;
+
+    function lngToWorldX(lng, zoom) {
+      return ((lng + 180) / 360) * TILE_SIZE * Math.pow(2, zoom);
+    }
+
+    function latToWorldY(lat, zoom) {
+      const sin = Math.sin((lat * Math.PI) / 180);
+      const clamped = Math.max(-0.9999, Math.min(0.9999, sin));
+      const y = 0.5 - Math.log((1 + clamped) / (1 - clamped)) / (4 * Math.PI);
+      return y * TILE_SIZE * Math.pow(2, zoom);
+    }
+
+    function projectToScreen(lat, lng, camLat, camLng, zoom, canvasW, canvasH) {
+      const cx = lngToWorldX(camLng, zoom);
+      const cy = latToWorldY(camLat, zoom);
+      const px = lngToWorldX(lng, zoom);
+      const py = latToWorldY(lat, zoom);
+      return {
+        x: canvasW / 2 + (px - cx),
+        y: canvasH / 2 + (py - cy)
+      };
+    }
+
+    function getTile(styleKey, isRef, z, x, y) {
+      const maxTile = Math.pow(2, z);
+      if (y < 0 || y >= maxTile) return null;
+      const wrappedX = ((x % maxTile) + maxTile) % maxTile;
+      const cacheKey = `${styleKey}:${isRef ? 'ref' : 'base'}:${z}/${wrappedX}/${y}`;
+
+      const cached = tileCache.get(cacheKey);
+      if (cached) {
+        // Refresh insertion order for LRU eviction
+        tileCache.delete(cacheKey);
+        tileCache.set(cacheKey, cached);
+        return cached;
+      }
+
+      // Evict least-recently-used tiles if cache grows too large
+      if (tileCache.size >= MAX_CACHE_SIZE) {
+        const firstKey = tileCache.keys().next().value;
+        tileCache.delete(firstKey);
+      }
+
+      const styleDef = MAP_STYLES[styleKey] || MAP_STYLES.topo;
+      const primaryUrl = isRef
+        ? (styleDef.refUrl ? styleDef.refUrl(z, wrappedX, y) : null)
+        : styleDef.url(z, wrappedX, y);
+
+      if (!primaryUrl) return null;
+
+      let resolvePromise;
+      const promise = new Promise((res) => { resolvePromise = res; });
+      const entry = { img: new Image(), loaded: false, failed: false, triedFallback: false, promise };
+      entry.img.crossOrigin = 'anonymous';
+
+      entry.img.onload = () => {
+        entry.loaded = true;
+        resolvePromise(true);
+        markDirty();
+      };
+
+      entry.img.onerror = () => {
+        if (!isRef && !entry.triedFallback) {
+          entry.triedFallback = true;
+          const fbImg = new Image();
+          fbImg.crossOrigin = 'anonymous';
+          fbImg.onload = () => {
+            entry.img = fbImg;
+            entry.loaded = true;
+            resolvePromise(true);
+            markDirty();
+          };
+          fbImg.onerror = () => {
+            entry.failed = true;
+            resolvePromise(false);
+            markDirty();
+          };
+          fbImg.src = FALLBACK_OSM_URL(z, wrappedX, y);
+        } else {
+          entry.failed = true;
+          resolvePromise(false);
+          markDirty();
+        }
+      };
+
+      entry.img.src = primaryUrl;
+      tileCache.set(cacheKey, entry);
+      return entry;
+    }
+
+    function getTileRange(styleKey, camLat, camLng, zoom, w, h, renderScale = 1) {
+      const styleDef = MAP_STYLES[styleKey] || MAP_STYLES.light;
+      const textScale = Math.max(0.7, Math.min(3.5, state.mapTextScale || 1.6));
+      // Compensate for 1080p/4K canvas scale and apply user text scale so town names stay readable
+      const labelAdjust = Math.log2(Math.max(1, renderScale)) + Math.log2(textScale);
+      const tileZ = Math.max(2, Math.min(styleDef.maxZoom, Math.round(zoom - labelAdjust)));
+      const tileScale = Math.pow(2, zoom - tileZ);
+      const drawSize = TILE_SIZE * tileScale;
+
+      const centerWorldX = lngToWorldX(camLng, zoom);
+      const centerWorldY = latToWorldY(camLat, zoom);
+      const minWorldX = centerWorldX - w / 2;
+      const minWorldY = centerWorldY - h / 2;
+      const maxWorldX = centerWorldX + w / 2;
+      const maxWorldY = centerWorldY + h / 2;
+
+      return {
+        tileZ,
+        drawSize,
+        minWorldX,
+        minWorldY,
+        minTileX: Math.floor(minWorldX / drawSize) - 1,
+        maxTileX: Math.floor(maxWorldX / drawSize) + 1,
+        minTileY: Math.floor(minWorldY / drawSize) - 1,
+        maxTileY: Math.floor(maxWorldY / drawSize) + 1
+      };
+    }
+
+    async function waitForVisibleTiles(styleKey, isRef, camLat, camLng, zoom, w, h, timeoutMs = 4500, renderScale = 1) {
+      const range = getTileRange(styleKey, camLat, camLng, zoom, w, h, renderScale);
+      const pending = [];
+      for (let tx = range.minTileX; tx <= range.maxTileX; tx++) {
+        for (let ty = range.minTileY; ty <= range.maxTileY; ty++) {
+          const entry = getTile(styleKey, isRef, range.tileZ, tx, ty);
+          if (entry && !entry.loaded && !entry.failed && entry.promise) {
+            pending.push(entry.promise);
+          }
+        }
+      }
+      if (!pending.length) return;
+      await Promise.race([
+        Promise.all(pending),
+        new Promise((res) => setTimeout(res, timeoutMs))
+      ]);
+    }
+
+    function drawTileLayer(targetCtx, styleKey, isRef, camLat, camLng, zoom, w, h, renderScale = 1) {
+      const { tileZ, drawSize, minWorldX, minWorldY, minTileX, maxTileX, minTileY, maxTileY } =
+        getTileRange(styleKey, camLat, camLng, zoom, w, h, renderScale);
+
+      targetCtx.save();
+      targetCtx.imageSmoothingEnabled = true;
+      targetCtx.imageSmoothingQuality = 'high';
+
+      for (let tx = minTileX; tx <= maxTileX; tx++) {
+        for (let ty = minTileY; ty <= maxTileY; ty++) {
+          const entry = getTile(styleKey, isRef, tileZ, tx, ty);
+          if (!entry) continue;
+
+          const screenX = Math.floor(tx * drawSize - minWorldX);
+          const screenY = Math.floor(ty * drawSize - minWorldY);
+          const sizeCeil = Math.ceil(drawSize) + 1;
+
+          if (entry.loaded) {
+            targetCtx.drawImage(entry.img, screenX, screenY, sizeCeil, sizeCeil);
+          } else if (!isRef && tileZ > 2) {
+            // Try parent tile from cache (supports both 256px and 512px @2x retina tiles)
+            const pz = tileZ - 1;
+            const px = Math.floor(tx / 2);
+            const py = Math.floor(ty / 2);
+            const maxP = Math.pow(2, pz);
+            const wrappedPx = ((px % maxP) + maxP) % maxP;
+            const pKey = `${styleKey}:base:${pz}/${wrappedPx}/${py}`;
+            const parent = tileCache.get(pKey);
+            if (parent && parent.loaded) {
+              const srcW = (parent.img.naturalWidth || TILE_SIZE) / 2;
+              const srcH = (parent.img.naturalHeight || TILE_SIZE) / 2;
+              const sx = (tx - px * 2) * srcW;
+              const sy = (ty - py * 2) * srcH;
+              targetCtx.drawImage(parent.img, sx, sy, srcW, srcH, screenX, screenY, sizeCeil, sizeCeil);
+            }
+          }
+        }
+      }
+      targetCtx.restore();
+    }
+
+    // =========================================================================
+    // 5. GEO MATH & ROUTE BUILDER (DIRECT VS. HOMEBASE)
+    // =========================================================================
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function parseGermanDate(dateStr) {
+      if (!dateStr) return null;
+      const de = dateStr.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+      if (de) return new Date(parseInt(de[3], 10), parseInt(de[2], 10) - 1, parseInt(de[1], 10));
+      const iso = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (iso) return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
+      return null;
+    }
+
+    function daysBetween(d1Str, d2Str) {
+      const d1 = parseGermanDate(d1Str);
+      const d2 = parseGermanDate(d2Str);
+      if (!d1 || !d2) return null;
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function computeControlPoint(a, b, index) {
+      const midLat = (a.lat + b.lat) / 2;
+      const midLng = (a.lng + b.lng) / 2;
+      const dLat = b.lat - a.lat;
+      const dLng = b.lng - a.lng;
+      const dist = Math.hypot(dLat, dLng);
+      if (dist < 0.001) return { lat: midLat, lng: midLng };
+      const dir = (index % 2 === 0) ? 1 : -1;
+      const curvature = 0.16 * dir;
+      return {
+        lat: midLat - dLng * curvature * 0.65,
+        lng: midLng + dLat * curvature * 1.1
+      };
+    }
+
+    function evalBezier(a, ctrl, b, t) {
+      const u = 1 - t;
+      return {
+        lat: u * u * a.lat + 2 * u * t * ctrl.lat + t * t * b.lat,
+        lng: u * u * a.lng + 2 * u * t * ctrl.lng + t * t * b.lng
+      };
+    }
+
+    function parseTimelineText(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      const missing = new Set();
+
+      for (const line of lines) {
+        const deMatch = line.match(/^(\d{2}\.\d{2}\.\d{4})\s*[–\-—:]\s*(.+)$/);
+        const isoMatch = line.match(/^(\d{4})-(\d{2})-(\d{2})\s*[–\-—:]\s*(.+)$/);
+        let date = '';
+        let city = line;
+        if (deMatch) {
+          date = deMatch[1].trim();
+          city = deMatch[2].trim();
+        } else if (isoMatch) {
+          date = `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
+          city = isoMatch[4].trim();
+        }
+        const key = city.toLowerCase();
+        const coords = KNOWN_COORDS[key];
+        if (coords) {
+          parsed.push({ date, city, lat: coords[0], lng: coords[1] });
+        } else {
+          missing.add(city);
+        }
+      }
+      return { parsed, missing: Array.from(missing) };
+    }
+
+    function buildRouteData(parsedStops) {
+      rawStops = parsedStops;
+      routeNodes = [];
+
+      if (state.routeMode === 'homebase' && rawStops.length > 0) {
+        // Start at Homebase if first stop isn't Berlin
+        if (rawStops[0].city.toLowerCase() !== HOMEBASE.city.toLowerCase()) {
+          routeNodes.push({
+            date: rawStops[0].date,
+            city: HOMEBASE.city,
+            lat: HOMEBASE.lat,
+            lng: HOMEBASE.lng,
+            shootIndex: 0,
+            isHomeReturn: true
+          });
+        }
+
+        for (let i = 0; i < rawStops.length; i++) {
+          const cur = rawStops[i];
+          routeNodes.push({ ...cur, shootIndex: i + 1, isHomeReturn: false });
+
+          // Insert return to Homebase if gap to next shooting > 1 day and neither is already Homebase
+          if (i < rawStops.length - 1) {
+            const next = rawStops[i + 1];
+            const gap = daysBetween(cur.date, next.date);
+            const curIsHome = cur.city.toLowerCase() === HOMEBASE.city.toLowerCase();
+            const nextIsHome = next.city.toLowerCase() === HOMEBASE.city.toLowerCase();
+            if (gap !== null && gap > 1 && !curIsHome && !nextIsHome) {
+              routeNodes.push({
+                date: cur.date,
+                city: HOMEBASE.city,
+                lat: HOMEBASE.lat,
+                lng: HOMEBASE.lng,
+                shootIndex: i + 1,
+                isHomeReturn: true
+              });
+            }
+          }
+        }
+      } else {
+        routeNodes = rawStops.map((s, idx) => ({ ...s, shootIndex: idx + 1, isHomeReturn: false }));
+      }
+
+      segments = [];
+      cumulativeKm = [0];
+      let total = 0;
+
+      for (let i = 0; i < routeNodes.length - 1; i++) {
+        const a = routeNodes[i];
+        const b = routeNodes[i + 1];
+        const distKm = haversineKm(a.lat, a.lng, b.lat, b.lng);
+        const samePlace = distKm < 0.5;
+        const ctrl = computeControlPoint(a, b, i);
+
+        let baseDuration;
+        if (samePlace) {
+          baseDuration = 0.42;
+        } else if (distKm < 40) {
+          baseDuration = 1.05;
+        } else if (distKm < 150) {
+          baseDuration = 1.55;
+        } else {
+          baseDuration = Math.min(2.5, 1.45 + distKm / 260);
+        }
+
+        segments.push({ a, b, ctrl, distKm, samePlace, baseDuration });
+        total += distKm;
+        cumulativeKm.push(total);
+      }
+
+      // Update sidebar stats
+      const uniqueCities = new Set(rawStops.map(s => s.city.toLowerCase())).size;
+      document.getElementById('statCount').textContent = rawStops.length;
+      document.getElementById('statUnique').textContent = uniqueCities;
+      document.getElementById('statTotalKm').textContent = Math.round(total).toLocaleString('de-DE') + ' km';
+
+      const scrubber = document.getElementById('scrubber');
+      scrubber.max = Math.max(0, routeNodes.length - 1);
+      scrubber.value = 0;
+      state.progress = 0;
+      state.manualPan = false;
+      state.phase = 'travel';
+      state.waitTimer = 0;
+      state.triggeredWaitNodes.clear();
+      state.photoTimer = 0;
+      state.activePhotoNodeIdx = -1;
+      state.triggeredPhotoNodes.clear();
+      state.finaleTimer = 0;
+
+      if (routeNodes.length > 0) {
+        state.camLat = routeNodes[0].lat;
+        state.camLng = routeNodes[0].lng;
+        state.camZoom = Math.max(3.5, Math.min(15.5, 8.6 + Math.log2(Math.max(0.25, state.mapZoomFactor || 1))));
+      }
+      updatePlaybackLabels();
+      updatePhotoCountBadge();
+      updateExportSummary();
+      markDirty();
+    }
+
+    // =========================================================================
+    // 5B. FINALE OVERVIEW CAMERA (CANONICAL SCALE = 1.0 FOR 720p..4K PARITY)
+    // =========================================================================
+    function computeFinaleCamera(targetW, targetH) {
+      if (!routeNodes.length) {
+        return { lat: 51.3397, lng: 12.3731, zoom: 6.2 };
+      }
+
+      const w = targetW || state.exportWidth || 1920;
+      const h = targetH || state.exportHeight || 1080;
+      const scale = Math.min(w, h) / 720;
+      const logicalW = w / scale;
+      const logicalH = h / scale;
+
+      // Deduplicate visited locations
+      const uniquePts = [];
+      const seen = new Set();
+      for (const n of routeNodes) {
+        const key = `${n.lat.toFixed(4)},${n.lng.toFixed(4)}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniquePts.push(n);
+        }
+      }
+
+      if (uniquePts.length === 1) {
+        return { lat: uniquePts[0].lat, lng: uniquePts[0].lng, zoom: 8.0 };
+      }
+
+      // 1. Find the pair of two locations with maximum Haversine distance
+      let maxDist = -1;
+      let farA = uniquePts[0];
+      let farB = uniquePts[1];
+      for (let i = 0; i < uniquePts.length; i++) {
+        for (let j = i + 1; j < uniquePts.length; j++) {
+          const d = haversineKm(uniquePts[i].lat, uniquePts[i].lng, uniquePts[j].lat, uniquePts[j].lng);
+          if (d > maxDist) {
+            maxDist = d;
+            farA = uniquePts[i];
+            farB = uniquePts[j];
+          }
+        }
+      }
+
+      // Exact midpoint between the two farthest locations
+      const centerLat = (farA.lat + farB.lat) / 2;
+      const centerLng = (farA.lng + farB.lng) / 2;
+
+      // 2. Compute canonical zoom so all points fit cleanly in both portrait & landscape
+      const hudReserve = 128 * Math.max(0.7, Math.min(2.2, state.hudScale || 1.0));
+      const cx0 = lngToWorldX(centerLng, 0);
+      const cy0 = latToWorldY(centerLat, 0);
+
+      let maxDx = 0.0001;
+      let maxDyTop = 0.0001;
+      let maxDyBottom = 0.0001;
+
+      for (const p of uniquePts) {
+        const dx = Math.abs(lngToWorldX(p.lng, 0) - cx0);
+        const dy = latToWorldY(p.lat, 0) - cy0;
+        if (dx > maxDx) maxDx = dx;
+        if (dy < 0 && -dy > maxDyTop) maxDyTop = -dy;
+        if (dy > 0 && dy > maxDyBottom) maxDyBottom = dy;
+      }
+
+      const availHalfW = (logicalW / 2) * (1 - 0.14);
+      const availTopH = (logicalH / 2) * (1 - 0.14);
+      const availBottomH = Math.max(logicalH * 0.2, (logicalH / 2) * (1 - 0.14) - hudReserve * 0.55);
+
+      const zoomX = Math.log2(availHalfW / maxDx);
+      const zoomTop = Math.log2(availTopH / maxDyTop);
+      const zoomBot = Math.log2(availBottomH / maxDyBottom);
+
+      const targetZoom = Math.max(3.5, Math.min(9.2, zoomX, zoomTop, zoomBot));
+      return { lat: centerLat, lng: centerLng, zoom: targetZoom };
+    }
+
+    // =========================================================================
+    // 5C. DETERMINISTIC TIMELINE (SHARED BY EXPORT & DURATION SUMMARY)
+    // =========================================================================
+    function computeExportTimeline() {
+      const events = [];
+      let t = 0;
+
+      if (!routeNodes.length) {
+        return { events, totalDuration: 0 };
+      }
+
+      const totalPhotoDur = state.photoFadeDur * 2 + state.photoDuration;
+      const canShowPhotoAt = (nodeIdx) => {
+        const node = routeNodes[nodeIdx];
+        if (!node || node.isHomeReturn) return false;
+        const photo = stopPhotos.get(node.shootIndex);
+        return Boolean(photo && photo.img && photo.img.complete);
+      };
+
+      const canWaitAt = (nodeIdx) => {
+        const node = routeNodes[nodeIdx];
+        if (!node || node.isHomeReturn) return false;
+        return state.stopWaitDuration > 0.01;
+      };
+
+      if (routeNodes.length === 1) {
+        if (canShowPhotoAt(0)) {
+          events.push({ type: 'photo', nodeIdx: 0, start: t, end: t + totalPhotoDur });
+          t += totalPhotoDur;
+        } else if (canWaitAt(0)) {
+          events.push({ type: 'wait', nodeIdx: 0, start: t, end: t + state.stopWaitDuration });
+          t += state.stopWaitDuration;
+        }
+        return { events, totalDuration: Math.max(1.5, t) };
+      }
+
+      for (let i = 0; i < segments.length; i++) {
+        if (i === 0) {
+          if (canShowPhotoAt(0)) {
+            events.push({ type: 'photo', nodeIdx: 0, start: t, end: t + totalPhotoDur });
+            t += totalPhotoDur;
+          } else if (canWaitAt(0)) {
+            events.push({ type: 'wait', nodeIdx: 0, start: t, end: t + state.stopWaitDuration });
+            t += state.stopWaitDuration;
+          }
+        }
+        const segDur = segments[i].baseDuration / Math.max(0.1, state.speed);
+        events.push({ type: 'travel', segIdx: i, start: t, end: t + segDur });
+        t += segDur;
+
+        const nextIdx = i + 1;
+        if (canShowPhotoAt(nextIdx)) {
+          events.push({ type: 'photo', nodeIdx: nextIdx, start: t, end: t + totalPhotoDur });
+          t += totalPhotoDur;
+        } else if (canWaitAt(nextIdx)) {
+          events.push({ type: 'wait', nodeIdx: nextIdx, start: t, end: t + state.stopWaitDuration });
+          t += state.stopWaitDuration;
+        }
+      }
+
+      if (state.showFinale) {
+        const lastCam = getCameraTarget(routeNodes.length - 1);
+        const finaleTarget = computeFinaleCamera(state.exportWidth, state.exportHeight);
+
+        events.push({
+          type: 'finaleZoom',
+          start: t,
+          end: t + state.finaleZoomDuration,
+          startCam: lastCam,
+          targetCam: finaleTarget
+        });
+        t += state.finaleZoomDuration;
+
+        events.push({
+          type: 'finaleHold',
+          start: t,
+          end: t + state.finaleHoldDuration,
+          targetCam: finaleTarget
+        });
+        t += state.finaleHoldDuration;
+      }
+
+      return { events, totalDuration: t };
+    }
+
+    function evaluateTimelineAtTime(tSec, timeline) {
+      const clampedT = Math.max(0, Math.min(timeline.totalDuration, tSec));
+      const events = timeline.events;
+      if (!events.length) {
+        const node = routeNodes[0] || { lat: 51.3397, lng: 12.3731 };
+        return {
+          progress: 0,
+          camLat: node.lat,
+          camLng: node.lng,
+          camZoom: 8.6,
+          phase: 'travel',
+          photoTimer: 0,
+          activePhotoNodeIdx: -1
+        };
+      }
+
+      let ev = events[events.length - 1];
+      for (let i = 0; i < events.length; i++) {
+        if (clampedT <= events[i].end) {
+          ev = events[i];
+          break;
+        }
+      }
+
+      if (ev.type === 'travel') {
+        const dur = Math.max(0.0001, ev.end - ev.start);
+        const localT = Math.max(0, Math.min(1, (clampedT - ev.start) / dur));
+        const progress = ev.segIdx + localT;
+        const cam = getCameraTarget(progress);
+        return {
+          progress,
+          camLat: cam.lat,
+          camLng: cam.lng,
+          camZoom: cam.zoom,
+          phase: 'travel',
+          photoTimer: 0,
+          activePhotoNodeIdx: -1
+        };
+      }
+
+      if (ev.type === 'wait') {
+        const cam = getCameraTarget(ev.nodeIdx);
+        return {
+          progress: ev.nodeIdx,
+          camLat: cam.lat,
+          camLng: cam.lng,
+          camZoom: cam.zoom,
+          phase: 'wait',
+          waitTimer: Math.max(0, clampedT - ev.start),
+          photoTimer: 0,
+          activePhotoNodeIdx: -1
+        };
+      }
+
+      if (ev.type === 'photo') {
+        const cam = getCameraTarget(ev.nodeIdx);
+        return {
+          progress: ev.nodeIdx,
+          camLat: cam.lat,
+          camLng: cam.lng,
+          camZoom: cam.zoom,
+          phase: 'photo',
+          photoTimer: Math.max(0, clampedT - ev.start),
+          activePhotoNodeIdx: ev.nodeIdx
+        };
+      }
+
+      if (ev.type === 'finaleZoom') {
+        const dur = Math.max(0.0001, ev.end - ev.start);
+        const eased = easeInOutCubic(Math.max(0, Math.min(1, (clampedT - ev.start) / dur)));
+        return {
+          progress: routeNodes.length - 1,
+          camLat: ev.startCam.lat + (ev.targetCam.lat - ev.startCam.lat) * eased,
+          camLng: ev.startCam.lng + (ev.targetCam.lng - ev.startCam.lng) * eased,
+          camZoom: ev.startCam.zoom + (ev.targetCam.zoom - ev.startCam.zoom) * eased,
+          phase: 'finaleZoom',
+          photoTimer: 0,
+          activePhotoNodeIdx: -1
+        };
+      }
+
+      return {
+        progress: routeNodes.length - 1,
+        camLat: ev.targetCam.lat,
+        camLng: ev.targetCam.lng,
+        camZoom: ev.targetCam.zoom,
+        phase: 'finaleHold',
+        photoTimer: 0,
+        activePhotoNodeIdx: -1
+      };
+    }
+
+    function updateExportSummary() {
+      const el = document.getElementById('exportTotalDurLabel');
+      if (!el) return;
+      const tl = computeExportTimeline();
+      el.textContent = `${tl.totalDuration.toFixed(1)} s (${state.exportWidth}×${state.exportHeight})`;
+    }
+
+    function startFinaleSequence() {
+      if (!state.showFinale) {
+        setPlaying(false);
+        return;
+      }
+      state.phase = 'finaleZoom';
+      state.finaleTimer = 0;
+      state.finaleStartCam = { lat: state.camLat, lng: state.camLng, zoom: state.camZoom };
+      state.finaleTargetCam = computeFinaleCamera(state.exportWidth, state.exportHeight);
+    }
+
+    function checkAndTriggerPhotoForNode(nodeIdx) {
+      if (nodeIdx < 0 || nodeIdx >= routeNodes.length) return false;
+      const node = routeNodes[nodeIdx];
+      if (!node || node.isHomeReturn) return false;
+      if (state.triggeredPhotoNodes.has(nodeIdx)) return false;
+
+      const photo = stopPhotos.get(node.shootIndex);
+      if (!photo || !photo.img || !photo.img.complete) return false;
+
+      state.triggeredPhotoNodes.add(nodeIdx);
+      state.phase = 'photo';
+      state.activePhotoNodeIdx = nodeIdx;
+      state.photoTimer = 0;
+      return true;
+    }
+
+    function checkAndTriggerStopPause(nodeIdx) {
+      if (checkAndTriggerPhotoForNode(nodeIdx)) return true;
+      if (state.stopWaitDuration <= 0.01) return false;
+      if (nodeIdx < 0 || nodeIdx >= routeNodes.length) return false;
+      const node = routeNodes[nodeIdx];
+      if (!node || node.isHomeReturn) return false;
+      if (state.triggeredWaitNodes.has(nodeIdx)) return false;
+
+      state.triggeredWaitNodes.add(nodeIdx);
+      state.phase = 'wait';
+      state.waitTimer = 0;
+      return true;
+    }
+
+    // =========================================================================
+    // 6. CAMERA & CANVAS DRAWING
+    // =========================================================================
+    function getCameraTarget(progress) {
+      if (!routeNodes.length) return { lat: 51.3397, lng: 12.3731, zoom: 8.5 };
+      const maxIdx = routeNodes.length - 1;
+      const clamped = Math.max(0, Math.min(maxIdx, progress));
+      const segIdx = Math.min(maxIdx - 1, Math.floor(clamped));
+      const seg = segments[segIdx];
+
+      const zoomOffset = Math.log2(Math.max(0.25, state.mapZoomFactor || 1));
+      if (!seg) {
+        return {
+          lat: routeNodes[0].lat,
+          lng: routeNodes[0].lng,
+          zoom: Math.max(3.5, Math.min(15.5, 8.6 + zoomOffset))
+        };
+      }
+
+      const localT = clamped - segIdx;
+      const easedT = easeInOutCubic(localT);
+      const pos = seg.samePlace ? seg.a : evalBezier(seg.a, seg.ctrl, seg.b, easedT);
+
+      const baseZoom = 8.6 + zoomOffset;
+      let zoomOut = 0;
+      if (!seg.samePlace && state.dynamicZoom > 0) {
+        if (seg.distKm > 45) {
+          const factor = Math.min(1, (seg.distKm - 45) / 340);
+          const maxDrop = 2.4 * state.dynamicZoom;
+          zoomOut = Math.sin(localT * Math.PI) * factor * maxDrop;
+        } else {
+          zoomOut = Math.sin(localT * Math.PI) * 0.25 * state.dynamicZoom;
+        }
+      }
+
+      return {
+        lat: pos.lat,
+        lng: pos.lng,
+        zoom: Math.max(3.5, Math.min(15.5, baseZoom - zoomOut))
+      };
+    }
+
+    function drawCameraMarker(targetCtx, x, y, scale, pulseScale, isDark, useVintage) {
+      targetCtx.save();
+      targetCtx.translate(x, y);
+      targetCtx.scale(pulseScale, pulseScale);
+
+      // Soft pulsing outer halo for modern clarity
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, 20 * scale, 0, Math.PI * 2);
+      targetCtx.fillStyle = isDark ? 'rgba(248, 113, 113, 0.22)' : 'rgba(220, 38, 38, 0.18)';
+      targetCtx.fill();
+
+      // Main circular marker
+      targetCtx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      targetCtx.shadowBlur = 12 * scale;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, 15 * scale, 0, Math.PI * 2);
+      targetCtx.fillStyle = useVintage ? '#b91c1c' : '#dc2626';
+      targetCtx.fill();
+      targetCtx.lineWidth = 2.6 * scale;
+      targetCtx.strokeStyle = useVintage ? '#fde68a' : '#ffffff';
+      targetCtx.stroke();
+      targetCtx.shadowBlur = 0;
+
+      // Crisp white camera icon inside
+      const s = 0.95 * scale;
+      targetCtx.fillStyle = useVintage ? '#fffbeb' : '#ffffff';
+      targetCtx.beginPath();
+      targetCtx.roundRect(-8.5 * s, -5 * s, 17 * s, 11.5 * s, 2.2 * s);
+      targetCtx.fill();
+      targetCtx.fillRect(-3.8 * s, -7.8 * s, 7.6 * s, 2.8 * s);
+
+      targetCtx.fillStyle = useVintage ? '#b91c1c' : '#dc2626';
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0.8 * s, 3.5 * s, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.fillStyle = useVintage ? '#fffbeb' : '#ffffff';
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0.8 * s, 1.5 * s, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.restore();
+    }
+
+    function getHudMetrics(w, h, scale) {
+      const hs = Math.max(0.7, Math.min(2.2, state.hudScale || 1.0));
+      const pad = 22 * scale;
+      const isCompact = w / scale < 560;
+      const baseW = (isCompact ? 290 : 340) * scale;
+      const baseH = (isCompact ? 94 : 104) * scale;
+      const boxW = Math.min(w - pad * 2, baseW * hs);
+      const effScale = Math.min(hs, boxW / Math.max(1, baseW));
+      const boxH = baseH * effScale;
+      return { hs: effScale, pad, isCompact, boxW, boxH, x: pad, y: h - boxH - pad };
+    }
+
+    function getDisplayNodeIndex(progress, phase) {
+      if (!routeNodes.length) return 0;
+      const maxIdx = routeNodes.length - 1;
+      const clamped = Math.max(0, Math.min(maxIdx, progress));
+      const curIdx = Math.floor(clamped);
+      // While traveling toward the next stop, always show the upcoming destination
+      if (phase === 'travel' && curIdx < maxIdx) {
+        return curIdx + 1;
+      }
+      return Math.min(maxIdx, curIdx);
+    }
+
+    function drawHUD(targetCtx, w, h, scale, nodeIdx, currentKm, phase, useVintage) {
+      const node = routeNodes[nodeIdx];
+      if (!node) return;
+
+      const { hs, isCompact, boxW, boxH, x, y } = getHudMetrics(w, h, scale);
+      const s = scale * hs;
+
+      targetCtx.save();
+
+      // Modern frosted dark glass card vs Vintage sepia card
+      targetCtx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      targetCtx.shadowBlur = 20 * s;
+      targetCtx.shadowOffsetY = 6 * s;
+      targetCtx.fillStyle = useVintage ? 'rgba(28, 21, 16, 0.88)' : 'rgba(15, 23, 42, 0.84)';
+      targetCtx.beginPath();
+      targetCtx.roundRect(x, y, boxW, boxH, (useVintage ? 12 : 16) * s);
+      targetCtx.fill();
+
+      targetCtx.shadowBlur = 0;
+      targetCtx.shadowOffsetY = 0;
+      targetCtx.lineWidth = 1.4 * s;
+      targetCtx.strokeStyle = useVintage ? 'rgba(217, 179, 120, 0.5)' : 'rgba(255, 255, 255, 0.16)';
+      targetCtx.stroke();
+
+      // Subtle modern left accent bar
+      if (!useVintage) {
+        targetCtx.fillStyle = '#ef4444';
+        targetCtx.beginPath();
+        targetCtx.roundRect(x + 12 * s, y + 16 * s, 4 * s, boxH - 32 * s, 2 * s);
+        targetCtx.fill();
+      }
+
+      const tx = x + (useVintage ? 16 : 26) * s;
+      const maxCityW = boxW - (useVintage ? 32 : 42) * s;
+      const isFinale = phase === 'finaleZoom' || phase === 'finaleHold';
+      const isTravelingNext = phase === 'travel' && nodeIdx > 0;
+
+      // Top row: Upcoming Destination / Date & Stop Counter
+      targetCtx.font = `600 ${11.5 * s}px Inter, system-ui, sans-serif`;
+      targetCtx.fillStyle = useVintage ? '#fbbf24' : '#f87171';
+      targetCtx.textBaseline = 'top';
+      targetCtx.textAlign = 'left';
+      const topLeftText = isFinale
+        ? 'ÜBERSICHT'
+        : (isTravelingNext
+            ? (node.date ? `→ ${node.date}` : '→ Nächstes Ziel')
+            : (node.date || 'STOPP'));
+      targetCtx.fillText(topLeftText, tx, y + 14 * s);
+
+      const shootNum = Math.max(1, node.shootIndex || 1);
+      targetCtx.textAlign = 'right';
+      targetCtx.fillStyle = useVintage ? '#e4e4e7' : '#cbd5e1';
+      targetCtx.fillText(`Stopp ${shootNum} / ${rawStops.length}`, x + boxW - 16 * s, y + 14 * s);
+
+      // Middle row: City Name
+      targetCtx.textAlign = 'left';
+      targetCtx.font = useVintage
+        ? `700 ${(isCompact ? 19 : 23) * s}px Georgia, serif`
+        : `700 ${(isCompact ? 19 : 24) * s}px Inter, system-ui, sans-serif`;
+      targetCtx.fillStyle = useVintage ? '#fef3c7' : '#f8fafc';
+      let label = isFinale
+        ? 'Komplette Route'
+        : (node.isHomeReturn ? `${node.city} (Basis)` : node.city);
+
+      while (targetCtx.measureText(label).width > maxCityW && label.length > 6) {
+        label = label.slice(0, -2) + '…';
+      }
+      targetCtx.fillText(label, tx, y + 36 * s);
+
+      // Bottom row: Distance (left) & Instagram handle @fs_fotografie (right)
+      const igHandle = '@fs_fotografie';
+      const bottomY = y + boxH - 27 * s;
+      const rightEdge = x + boxW - 16 * s;
+
+      targetCtx.font = `600 ${11.5 * s}px Inter, system-ui, sans-serif`;
+      targetCtx.textAlign = 'right';
+      const igW = targetCtx.measureText(igHandle).width;
+      targetCtx.fillStyle = useVintage ? '#fbbf24' : '#f8fafc';
+      targetCtx.globalAlpha = useVintage ? 0.95 : 0.88;
+      targetCtx.fillText(igHandle, rightEdge, bottomY);
+      targetCtx.globalAlpha = 1;
+
+      // Save clickable hit area only for live preview canvas
+      if (targetCtx === ctx) {
+        lastHudIgRect = {
+          x: rightEdge - igW - 6 * s,
+          y: bottomY - 4 * s,
+          w: igW + 12 * s,
+          h: 20 * s
+        };
+      }
+
+      // Distance (left-aligned, shortened gracefully if tight)
+      const maxDistW = Math.max(40 * s, (rightEdge - igW - 12 * s) - tx);
+      targetCtx.textAlign = 'left';
+      targetCtx.font = `500 ${11.5 * s}px Inter, system-ui, sans-serif`;
+      targetCtx.fillStyle = useVintage ? '#d4d4d8' : '#94a3b8';
+      const kmFormatted = `${Math.round(currentKm).toLocaleString('de-DE')} km`;
+      const distPrefix = isFinale ? 'Gesamtstrecke' : 'Zurückgelegt';
+      let distText = `${distPrefix}: ${kmFormatted}`;
+      if (targetCtx.measureText(distText).width > maxDistW) {
+        distText = `Strecke: ${kmFormatted}`;
+      }
+      if (targetCtx.measureText(distText).width > maxDistW) {
+        distText = kmFormatted;
+      }
+      targetCtx.fillText(distText, tx, bottomY);
+
+      targetCtx.restore();
+    }
+
+    function drawPhotoPopup(targetCtx, w, h, scale, snap, renderZoom, useVintage) {
+      if (snap.phase !== 'photo' || snap.activePhotoNodeIdx < 0) return;
+      const node = routeNodes[snap.activePhotoNodeIdx];
+      if (!node) return;
+      const photo = stopPhotos.get(node.shootIndex);
+      if (!photo || !photo.img || !photo.img.complete) return;
+
+      const fade = state.photoFadeDur;
+      const t = snap.photoTimer;
+
+      let alpha = 1;
+      let popScale = 1;
+      if (t < fade) {
+        const p = Math.max(0, Math.min(1, t / fade));
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        popScale = 0.72 + 0.28 * (1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2));
+        alpha = p;
+      } else if (t > fade + state.photoDuration) {
+        const p = Math.max(0, Math.min(1, (t - (fade + state.photoDuration)) / fade));
+        popScale = 1 - 0.08 * p;
+        alpha = 1 - p;
+      }
+
+      const pin = projectToScreen(node.lat, node.lng, snap.camLat, snap.camLng, renderZoom, w, h);
+
+      // Polaroid dimensions based on selected size & canonical scale
+      const sizeFactor = state.photoSize === 'small' ? 0.78 : (state.photoSize === 'large' ? 1.25 : 1.0);
+      const baseCardW = Math.min(w * 0.42, 230 * scale * sizeFactor);
+      const padSide = 10 * scale * sizeFactor;
+      const padTop = 10 * scale * sizeFactor;
+      const padBottom = 34 * scale * sizeFactor;
+      const imgW = baseCardW - padSide * 2;
+      const imgH = imgW * 0.78;
+      const cardW = baseCardW;
+      const cardH = padTop + imgH + padBottom;
+
+      // Safe bounds & HUD exclusion zone (bottom-left, synced with hudScale)
+      const margin = 18 * scale;
+      const hm = getHudMetrics(w, h, scale);
+      const hudRect = { x: 0, y: hm.y - 14 * scale, w: hm.x + hm.boxW + 14 * scale, h: h - hm.y + 14 * scale };
+
+      const overlapsHud = (cx, cy) => {
+        const l = cx - cardW / 2;
+        const r = cx + cardW / 2;
+        const top = cy - cardH / 2;
+        const bot = cy + cardH / 2;
+        return !(r < hudRect.x || l > hudRect.x + hudRect.w || bot < hudRect.y || top > hudRect.y + hudRect.h);
+      };
+
+      const offset = 28 * scale;
+      const candidates = [
+        { cx: pin.x + offset + cardW / 2, cy: pin.y - 12 * scale },
+        { cx: pin.x - offset - cardW / 2, cy: pin.y - 12 * scale },
+        { cx: pin.x, cy: pin.y - offset - cardH / 2 },
+        { cx: pin.x, cy: pin.y + offset + cardH / 2 }
+      ];
+
+      let chosen = candidates[0];
+      for (const c of candidates) {
+        const fitsX = c.cx - cardW / 2 >= margin && c.cx + cardW / 2 <= w - margin;
+        const fitsY = c.cy - cardH / 2 >= margin && c.cy + cardH / 2 <= h - margin;
+        if (fitsX && fitsY && !overlapsHud(c.cx, c.cy)) {
+          chosen = c;
+          break;
+        }
+      }
+
+      chosen.cx = Math.max(margin + cardW / 2, Math.min(w - margin - cardW / 2, chosen.cx));
+      chosen.cy = Math.max(margin + cardH / 2, Math.min(h - margin - cardH / 2, chosen.cy));
+      if (overlapsHud(chosen.cx, chosen.cy)) {
+        chosen.cy = Math.max(margin + cardH / 2, hudRect.y - cardH / 2 - 10 * scale);
+      }
+
+      targetCtx.save();
+      targetCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+      // Connector line from pin to card
+      targetCtx.beginPath();
+      targetCtx.moveTo(pin.x, pin.y);
+      targetCtx.lineTo(chosen.cx, chosen.cy);
+      targetCtx.strokeStyle = useVintage ? 'rgba(251, 191, 36, 0.9)' : 'rgba(239, 68, 68, 0.9)';
+      targetCtx.lineWidth = 2.4 * scale;
+      targetCtx.setLineDash([6 * scale, 5 * scale]);
+      targetCtx.stroke();
+      targetCtx.setLineDash([]);
+
+      const tilt = ((node.shootIndex % 2 === 0) ? 1 : -1) * (useVintage ? 0.055 : 0.025);
+      targetCtx.translate(chosen.cx, chosen.cy);
+      targetCtx.rotate(tilt);
+      targetCtx.scale(popScale, popScale);
+
+      targetCtx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+      targetCtx.shadowBlur = 24 * scale;
+      targetCtx.shadowOffsetY = 8 * scale;
+      targetCtx.fillStyle = useVintage ? '#fdf8ee' : '#ffffff';
+      targetCtx.beginPath();
+      targetCtx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, (useVintage ? 6 : 12) * scale);
+      targetCtx.fill();
+
+      targetCtx.shadowBlur = 0;
+      targetCtx.shadowOffsetY = 0;
+      targetCtx.lineWidth = 1.2 * scale;
+      targetCtx.strokeStyle = useVintage ? 'rgba(180, 145, 95, 0.55)' : 'rgba(15, 23, 42, 0.12)';
+      targetCtx.stroke();
+
+      // Aspect-Fill (cover) image inside card window
+      const imgX = -cardW / 2 + padSide;
+      const imgY = -cardH / 2 + padTop;
+      const img = photo.img;
+      const srcRatio = img.naturalWidth / (img.naturalHeight || 1);
+      const dstRatio = imgW / imgH;
+      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+      if (srcRatio > dstRatio) {
+        sw = img.naturalHeight * dstRatio;
+        sx = (img.naturalWidth - sw) / 2;
+      } else {
+        sh = img.naturalWidth / dstRatio;
+        sy = (img.naturalHeight - sh) / 2;
+      }
+
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.roundRect(imgX, imgY, imgW, imgH, (useVintage ? 3 : 7) * scale);
+      targetCtx.clip();
+      targetCtx.drawImage(img, sx, sy, sw, sh, imgX, imgY, imgW, imgH);
+      targetCtx.restore();
+
+      targetCtx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+      targetCtx.lineWidth = 1 * scale;
+      targetCtx.strokeRect(imgX, imgY, imgW, imgH);
+
+      // Caption
+      targetCtx.fillStyle = useVintage ? '#3b2b1e' : '#0f172a';
+      targetCtx.font = useVintage
+        ? `700 ${11.5 * scale * sizeFactor}px Georgia, serif`
+        : `600 ${11.5 * scale * sizeFactor}px Inter, system-ui, sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      let caption = node.date ? `${node.date} · ${node.city}` : node.city;
+      while (targetCtx.measureText(caption).width > imgW && caption.length > 8) {
+        caption = caption.slice(0, -2) + '…';
+      }
+      targetCtx.fillText(caption, 0, -cardH / 2 + padTop + imgH + padBottom * 0.52);
+
+      targetCtx.restore();
+    }
+
+    function renderScene(targetCtx, w, h, snap) {
+      if (!targetCtx) return;
+
+      const scale = Math.min(w, h) / 720;
+      const renderZoom = snap.camZoom + Math.log2(scale);
+      const styleDef = MAP_STYLES[state.mapStyle] || MAP_STYLES.topo;
+      const isDark = Boolean(styleDef.isDark);
+      const useVintage = Boolean(styleDef.isClassic) || state.vintageStrength >= 0.35;
+
+      // Background fill
+      targetCtx.fillStyle = styleDef.bg;
+      targetCtx.fillRect(0, 0, w, h);
+
+      // 1. Draw Map Tiles with optional Vintage Filter
+      targetCtx.save();
+      const sepiaAmt = Math.min(0.85, styleDef.baseSepia * (state.vintageStrength / 0.65));
+      if (state.vintageStrength > 0.01) {
+        targetCtx.filter = `sepia(${sepiaAmt.toFixed(2)}) contrast(${(1 + 0.06 * state.vintageStrength).toFixed(2)}) brightness(${(1 - 0.05 * state.vintageStrength).toFixed(2)}) saturate(${(1 - 0.12 * state.vintageStrength).toFixed(2)})`;
+      } else {
+        targetCtx.filter = 'none';
+      }
+
+      drawTileLayer(targetCtx, state.mapStyle, false, snap.camLat, snap.camLng, renderZoom, w, h, scale);
+
+      if (styleDef.refUrl && state.showPergamentLabels) {
+        drawTileLayer(targetCtx, state.mapStyle, true, snap.camLat, snap.camLng, renderZoom, w, h, scale);
+      }
+      targetCtx.restore();
+
+      // Warm parchment tint overlay (only when vintage slider > 0)
+      if (state.vintageStrength > 0.01) {
+        targetCtx.save();
+        targetCtx.globalAlpha = state.vintageStrength;
+        targetCtx.fillStyle = styleDef.parchmentTint;
+        targetCtx.fillRect(0, 0, w, h);
+        targetCtx.restore();
+      }
+
+      if (!routeNodes.length) return;
+
+      const maxIdx = routeNodes.length - 1;
+      const clamped = Math.max(0, Math.min(maxIdx, snap.progress));
+      const activeSegIdx = Math.min(maxIdx - 1, Math.floor(clamped));
+      const localT = clamped - activeSegIdx;
+      const easedT = easeInOutCubic(localT);
+
+      // 2. Draw Curved Dashed Route (customizable color & thickness)
+      const hexToRgb = (hex) => {
+        const m = String(hex || '#dc2626').replace('#', '');
+        const full = m.length === 3 ? m.split('').map(c => c + c).join('') : m;
+        const n = parseInt(full, 16);
+        if (!Number.isFinite(n)) return { r: 220, g: 38, b: 38 };
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      };
+      const lineRgb = hexToRgb(state.routeColor);
+      const activeWidthBase = Math.max(1.5, Math.min(12, state.routeWidth || 4.4));
+      const trailWidthBase = Math.max(1.2, activeWidthBase * 0.72);
+      const dashLen = Math.max(10, activeWidthBase * 2.7) * scale;
+      const dashGap = Math.max(6, activeWidthBase * 1.8) * scale;
+
+      targetCtx.save();
+      targetCtx.lineCap = 'round';
+      targetCtx.lineJoin = 'round';
+
+      const drawCurvedSegment = (seg, tEnd, alpha, isActive) => {
+        if (seg.samePlace || tEnd <= 0.001) return;
+        const steps = 36;
+        const count = Math.max(2, Math.ceil(steps * tEnd));
+
+        targetCtx.beginPath();
+        for (let s = 0; s <= count; s++) {
+          const t = (s / count) * tEnd;
+          const pt = evalBezier(seg.a, seg.ctrl, seg.b, t);
+          const sp = projectToScreen(pt.lat, pt.lng, snap.camLat, snap.camLng, renderZoom, w, h);
+          if (s === 0) targetCtx.moveTo(sp.x, sp.y);
+          else targetCtx.lineTo(sp.x, sp.y);
+        }
+
+        const segW = (isActive ? activeWidthBase : trailWidthBase) * scale;
+
+        // Subtle casing behind modern line for maximum legibility
+        if (!useVintage) {
+          targetCtx.save();
+          targetCtx.shadowColor = 'transparent';
+          targetCtx.strokeStyle = isDark
+            ? `rgba(15, 23, 42, ${(alpha * 0.65).toFixed(2)})`
+            : `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(2)})`;
+          targetCtx.lineWidth = segW + (isActive ? 3.2 : 2.2) * scale;
+          targetCtx.setLineDash([dashLen, dashGap]);
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+
+        targetCtx.shadowColor = isDark
+          ? `rgba(${lineRgb.r}, ${lineRgb.g}, ${lineRgb.b}, 0.55)`
+          : 'rgba(0, 0, 0, 0.35)';
+        targetCtx.shadowBlur = (isActive ? (isDark ? 10 : 6) : 3) * scale;
+        targetCtx.shadowOffsetY = (isDark ? 0 : 1.5) * scale;
+
+        if (isActive) {
+          targetCtx.strokeStyle = `rgba(${lineRgb.r}, ${lineRgb.g}, ${lineRgb.b}, ${alpha})`;
+        } else {
+          // Slightly darker/muted past trail so the active segment stands out
+          const tr = isDark ? lineRgb.r : Math.round(lineRgb.r * 0.78);
+          const tg = isDark ? lineRgb.g : Math.round(lineRgb.g * 0.78);
+          const tb = isDark ? lineRgb.b : Math.round(lineRgb.b * 0.78);
+          targetCtx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${(alpha * 0.88).toFixed(2)})`;
+        }
+        targetCtx.lineWidth = segW;
+        targetCtx.setLineDash([dashLen, dashGap]);
+        targetCtx.stroke();
+      };
+
+      const isFinaleView = snap.phase === 'finaleZoom' || snap.phase === 'finaleHold';
+      for (let i = 0; i < activeSegIdx; i++) {
+        let alpha = 0.68;
+        if (state.trailMode === 'fade' && !isFinaleView) {
+          const age = activeSegIdx - i;
+          alpha = Math.max(0, 0.82 - age * 0.14);
+        }
+        if (alpha > 0.02) {
+          drawCurvedSegment(segments[i], 1, alpha, false);
+        }
+      }
+
+      const activeSeg = segments[activeSegIdx];
+      if (activeSeg) {
+        drawCurvedSegment(activeSeg, easedT, 0.98, true);
+      }
+      targetCtx.restore();
+
+      // 3. Compute leading camera marker position first (so labels never collide with it)
+      const currentNodeIdx = Math.min(maxIdx, Math.floor(clamped));
+      let headPos = routeNodes[0];
+      let currentKm = cumulativeKm[activeSegIdx] || 0;
+      let pulseScale = 1;
+
+      if (activeSeg) {
+        if (activeSeg.samePlace) {
+          headPos = activeSeg.a;
+          pulseScale = 1 + Math.sin(localT * Math.PI) * 0.16;
+          const sp = projectToScreen(headPos.lat, headPos.lng, snap.camLat, snap.camLng, renderZoom, w, h);
+          const rippleR = (14 + localT * 30) * scale;
+          targetCtx.save();
+          targetCtx.beginPath();
+          targetCtx.arc(sp.x, sp.y, rippleR, 0, Math.PI * 2);
+          targetCtx.strokeStyle = `rgba(239, 68, 68, ${(1 - localT) * 0.9})`;
+          targetCtx.lineWidth = 2.8 * scale;
+          targetCtx.stroke();
+          targetCtx.restore();
+        } else {
+          headPos = evalBezier(activeSeg.a, activeSeg.ctrl, activeSeg.b, easedT);
+          currentKm += activeSeg.distKm * easedT;
+        }
+      } else {
+        currentKm = cumulativeKm[currentNodeIdx] || 0;
+      }
+
+      const headSp = projectToScreen(headPos.lat, headPos.lng, snap.camLat, snap.camLng, renderZoom, w, h);
+
+      // Subtle living pulse ring while waiting at a stop
+      if (snap.phase === 'wait') {
+        const wt = ((snap.waitTimer || 0) % 1.2) / 1.2;
+        pulseScale = 1 + Math.sin(wt * Math.PI) * 0.1;
+        const rippleR = (16 + wt * 34) * scale;
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.arc(headSp.x, headSp.y, rippleR, 0, Math.PI * 2);
+        targetCtx.strokeStyle = `rgba(239, 68, 68, ${((1 - wt) * 0.72).toFixed(2)})`;
+        targetCtx.lineWidth = 2.4 * scale;
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      // 3B. Draw Visited City Dots
+      const visitedUnique = new Map();
+      for (let i = 0; i <= currentNodeIdx; i++) {
+        visitedUnique.set(routeNodes[i].city.toLowerCase(), { node: routeNodes[i], lastIdx: i });
+      }
+
+      const labelsToDraw = [];
+      targetCtx.save();
+      for (const { node, lastIdx } of visitedUnique.values()) {
+        const sp = projectToScreen(node.lat, node.lng, snap.camLat, snap.camLng, renderZoom, w, h);
+        const isRecent = (currentNodeIdx - lastIdx) <= 2;
+
+        targetCtx.beginPath();
+        targetCtx.arc(sp.x, sp.y, (isRecent ? 6.0 : 4.2) * scale, 0, Math.PI * 2);
+        targetCtx.fillStyle = isRecent ? '#dc2626' : (isDark ? '#ef4444' : '#7f1d1d');
+        targetCtx.fill();
+        targetCtx.lineWidth = 2.2 * scale;
+        targetCtx.strokeStyle = useVintage ? '#fde68a' : '#ffffff';
+        targetCtx.stroke();
+
+        if (isRecent) {
+          const distToHead = Math.hypot(sp.x - headSp.x, sp.y - headSp.y);
+          labelsToDraw.push({ node, sp, lastIdx, isAtHead: distToHead < 26 * scale });
+        }
+      }
+      targetCtx.restore();
+
+      // 4. Leading Camera Marker
+      drawCameraMarker(targetCtx, headSp.x, headSp.y, scale, pulseScale, isDark, useVintage);
+
+      // 4B. Crisp Pill-Badge City Labels (drawn above markers with collision avoidance)
+      if (labelsToDraw.length > 0) {
+        labelsToDraw.sort((a, b) => b.lastIdx - a.lastIdx);
+        const textBoost = Math.pow(Math.max(0.8, Math.min(3.0, state.mapTextScale || 1.6)), 0.65);
+        const fontSize = Math.round(13 * scale * textBoost);
+        const padX = 10 * scale;
+        const padY = 4.5 * scale;
+        const radius = (useVintage ? 5 : 999) * scale;
+        const placedRects = [];
+
+        // Keep clear of HUD box (bottom-left, synced with hudScale)
+        const hm = getHudMetrics(w, h, scale);
+        placedRects.push({ x: hm.x - 8 * scale, y: hm.y - 8 * scale, w: hm.boxW + 16 * scale, h: hm.boxH + 16 * scale });
+
+        const intersects = (a, b) => !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
+
+        targetCtx.save();
+        targetCtx.font = useVintage
+          ? `700 ${fontSize}px Georgia, serif`
+          : `600 ${fontSize}px Inter, system-ui, sans-serif`;
+        targetCtx.textAlign = 'center';
+        targetCtx.textBaseline = 'middle';
+
+        for (const item of labelsToDraw) {
+          const text = item.node.city;
+          const tw = targetCtx.measureText(text).width;
+          const boxW = tw + padX * 2;
+          const boxH = fontSize + padY * 2;
+          const liftY = (item.isAtHead ? 31 : 14) * scale;
+          let bx = item.sp.x - boxW / 2;
+          let by = item.sp.y - liftY - boxH;
+
+          // Keep softly inside canvas margins
+          const margin = 10 * scale;
+          bx = Math.max(margin, Math.min(w - margin - boxW, bx));
+          by = Math.max(margin, Math.min(h - margin - boxH, by));
+
+          const rect = { x: bx - 4 * scale, y: by - 4 * scale, w: boxW + 8 * scale, h: boxH + 8 * scale };
+          if (placedRects.some((r) => intersects(rect, r))) continue;
+          placedRects.push(rect);
+
+          targetCtx.save();
+          targetCtx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+          targetCtx.shadowBlur = 10 * scale;
+          targetCtx.shadowOffsetY = 2.5 * scale;
+
+          if (useVintage) {
+            targetCtx.fillStyle = 'rgba(253, 248, 238, 0.94)';
+          } else if (isDark) {
+            targetCtx.fillStyle = item.isAtHead ? 'rgba(255, 255, 255, 0.96)' : 'rgba(15, 23, 42, 0.88)';
+          } else {
+            targetCtx.fillStyle = item.isAtHead ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+          }
+
+          targetCtx.beginPath();
+          targetCtx.roundRect(bx, by, boxW, boxH, Math.min(radius, boxH / 2));
+          targetCtx.fill();
+
+          targetCtx.shadowBlur = 0;
+          targetCtx.shadowOffsetY = 0;
+          targetCtx.lineWidth = 1.2 * scale;
+          targetCtx.strokeStyle = useVintage
+            ? 'rgba(180, 145, 95, 0.65)'
+            : (item.isAtHead ? (isDark ? 'rgba(255,255,255,0.6)' : 'rgba(239, 68, 68, 0.55)') : (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15, 23, 42, 0.14)'));
+          targetCtx.stroke();
+
+          if (useVintage) {
+            targetCtx.fillStyle = '#291c11';
+          } else if (isDark) {
+            targetCtx.fillStyle = item.isAtHead ? '#0f172a' : '#f8fafc';
+          } else {
+            targetCtx.fillStyle = item.isAtHead ? '#ffffff' : '#0f172a';
+          }
+          targetCtx.fillText(text, bx + boxW / 2, by + boxH / 2 + 0.5 * scale);
+          targetCtx.restore();
+        }
+        targetCtx.restore();
+      }
+
+      // 5. Adjustable Vintage Vignette
+      if (state.vintageStrength > 0.01) {
+        targetCtx.save();
+        const grad = targetCtx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.34, w / 2, h / 2, Math.max(w, h) * 0.72);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, `rgba(36, 20, 8, ${(0.52 * state.vintageStrength).toFixed(2)})`);
+        targetCtx.fillStyle = grad;
+        targetCtx.fillRect(0, 0, w, h);
+        targetCtx.restore();
+      }
+
+      // 6. HUD (rendered directly onto canvas for video export — shows next destination while traveling)
+      const hudNodeIdx = getDisplayNodeIndex(clamped, snap.phase);
+      drawHUD(targetCtx, w, h, scale, hudNodeIdx, currentKm, snap.phase, useVintage);
+
+      // 6B. Map attribution (required by OSM / Esri / OpenTopoMap)
+      if (styleDef.attribution) {
+        targetCtx.save();
+        const fontSize = Math.max(9, Math.round(9.5 * scale));
+        targetCtx.font = `500 ${fontSize}px Inter, system-ui, sans-serif`;
+        targetCtx.textAlign = 'right';
+        targetCtx.textBaseline = 'bottom';
+        const attrText = styleDef.attribution;
+        const padX = 10 * scale;
+        const padY = 8 * scale;
+        const tw = targetCtx.measureText(attrText).width;
+        targetCtx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.7)' : 'rgba(15, 23, 42, 0.58)';
+        targetCtx.beginPath();
+        targetCtx.roundRect(w - tw - padX * 1.6, h - fontSize - padY * 1.5, tw + padX * 1.0, fontSize + padY * 0.9, 4 * scale);
+        targetCtx.fill();
+        targetCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+        targetCtx.fillText(attrText, w - padX * 1.1, h - padY * 0.9);
+        targetCtx.restore();
+      }
+
+      // 7. Photo Popup (drawn above HUD/vignette for crispness)
+      drawPhotoPopup(targetCtx, w, h, scale, snap, renderZoom, useVintage);
+    }
+
+    function drawFrame() {
+      if (!ctx || !canvas) return;
+      renderScene(ctx, canvas.width, canvas.height, state);
+    }
+
+    function renderLoop(now) {
+      let frameUpdated = false;
+      if (state.isPlaying && routeNodes.length === 1) {
+        const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+        state.lastFrameTime = now;
+        if (state.phase === 'photo') {
+          state.photoTimer += dt;
+          const totalPhotoDur = state.photoFadeDur * 2 + state.photoDuration;
+          if (state.photoTimer >= totalPhotoDur) {
+            state.activePhotoNodeIdx = -1;
+            state.phase = 'travel';
+            setPlaying(false);
+          }
+        } else if (state.phase === 'wait') {
+          state.waitTimer += dt;
+          if (state.waitTimer >= state.stopWaitDuration) {
+            state.phase = 'travel';
+            setPlaying(false);
+          }
+        } else if (!checkAndTriggerStopPause(0)) {
+          setPlaying(false);
+        }
+        frameUpdated = true;
+      } else if (state.isPlaying && routeNodes.length > 1) {
+        frameUpdated = true;
+        const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+        state.lastFrameTime = now;
+
+        if (state.phase === 'travel') {
+          // Trigger photo or wait pause at very first stop (index 0)
+          if (state.progress === 0 && checkAndTriggerStopPause(0)) {
+            // Pause travel at first stop
+          } else {
+            const prevIdx = Math.floor(state.progress);
+            const segIdx = Math.min(segments.length - 1, prevIdx);
+            const seg = segments[segIdx];
+            if (seg) {
+              state.progress += (dt * state.speed) / seg.baseDuration;
+            }
+
+            const newIdx = Math.floor(state.progress);
+            if (newIdx > prevIdx && newIdx < routeNodes.length) {
+              // Snap to arrived node if it has a photo or configured wait time
+              if (checkAndTriggerStopPause(newIdx)) {
+                state.progress = newIdx;
+              }
+            }
+
+            // Only start finale if we weren't just paused at the last stop
+            if (state.phase === 'travel' && state.progress >= routeNodes.length - 1) {
+              state.progress = routeNodes.length - 1;
+              if (!checkAndTriggerStopPause(routeNodes.length - 1)) {
+                startFinaleSequence();
+              }
+            }
+
+            if (!state.manualPan) {
+              const cam = getCameraTarget(state.progress);
+              state.camLat = cam.lat;
+              state.camLng = cam.lng;
+              state.camZoom = cam.zoom;
+            }
+          }
+        } else if (state.phase === 'wait') {
+          state.waitTimer += dt;
+          if (state.waitTimer >= state.stopWaitDuration) {
+            if (state.progress >= routeNodes.length - 1) {
+              startFinaleSequence();
+            } else {
+              state.phase = 'travel';
+            }
+          }
+        } else if (state.phase === 'photo') {
+          state.photoTimer += dt;
+          const totalPhotoDur = state.photoFadeDur * 2 + state.photoDuration;
+          if (state.photoTimer >= totalPhotoDur) {
+            state.activePhotoNodeIdx = -1;
+            if (state.progress >= routeNodes.length - 1) {
+              startFinaleSequence();
+            } else {
+              state.phase = 'travel';
+            }
+          }
+        } else if (state.phase === 'finaleZoom') {
+          state.finaleTimer += dt;
+          const p = Math.min(1, state.finaleTimer / state.finaleZoomDuration);
+          const eased = easeInOutCubic(p);
+          state.camLat = state.finaleStartCam.lat + (state.finaleTargetCam.lat - state.finaleStartCam.lat) * eased;
+          state.camLng = state.finaleStartCam.lng + (state.finaleTargetCam.lng - state.finaleStartCam.lng) * eased;
+          state.camZoom = state.finaleStartCam.zoom + (state.finaleTargetCam.zoom - state.finaleStartCam.zoom) * eased;
+
+          if (p >= 1) {
+            state.phase = 'finaleHold';
+            state.finaleTimer = 0;
+          }
+        } else if (state.phase === 'finaleHold') {
+          state.finaleTimer += dt;
+          if (state.finaleTimer >= state.finaleHoldDuration) {
+            setPlaying(false);
+            if (state.isRecording) {
+              updateExportProgress(100);
+              setTimeout(() => stopVideoExport(), 400);
+            }
+          }
+        }
+
+        updatePlaybackLabels();
+
+        if (state.isRecording) {
+          let pct = 0;
+          if (state.phase === 'travel' || state.phase === 'photo') {
+            pct = Math.round((state.progress / (routeNodes.length - 1)) * 88);
+          } else if (state.phase === 'finaleZoom') {
+            pct = 88 + Math.round((state.finaleTimer / state.finaleZoomDuration) * 6);
+          } else if (state.phase === 'finaleHold') {
+            pct = 94 + Math.round((state.finaleTimer / state.finaleHoldDuration) * 6);
+          }
+          updateExportProgress(Math.min(100, pct));
+        }
+      }
+
+      if (frameUpdated || needsRedraw) {
+        needsRedraw = false;
+        drawFrame();
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // 7. STAGE RESIZING & UI HELPERS
+    // =========================================================================
+    function resizeStage() {
+      const wrapper = document.getElementById('stageWrapper');
+      const container = document.getElementById('stageContainer');
+      const availW = wrapper.clientWidth - 24;
+      const availH = wrapper.clientHeight - 24;
+
+      let ratio = state.exportWidth / state.exportHeight;
+      if (!Number.isFinite(ratio) || ratio <= 0) {
+        ratio = state.format === '9:16' ? (9 / 16) : state.format === '4:5' ? (4 / 5) : state.format === '1:1' ? 1 : (16 / 9);
+      }
+
+      let targetW = availW;
+      let targetH = targetW / ratio;
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = targetH * ratio;
+      }
+
+      targetW = Math.max(240, Math.floor(targetW));
+      targetH = Math.max(240, Math.floor(targetH));
+
+      container.style.width = targetW + 'px';
+      container.style.height = targetH + 'px';
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Keep canvas dimensions even for broad H.264/MP4 MediaRecorder compatibility
+      canvas.width = Math.max(2, Math.floor(targetW * dpr) & ~1);
+      canvas.height = Math.max(2, Math.floor(targetH * dpr) & ~1);
+      markDirty();
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration = 3200) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, duration);
+    }
+
+    function updatePlaybackLabels() {
+      if (!routeNodes.length) return;
+      const idx = getDisplayNodeIndex(state.progress, state.phase);
+      const node = routeNodes[idx];
+      const shootNum = Math.max(1, node.shootIndex || 1);
+      const prefix = state.phase === 'travel' && idx > 0 ? '→ ' : '';
+      document.getElementById('scrubberLabel').textContent = `${shootNum} / ${rawStops.length}`;
+      document.getElementById('currentStopPreview').textContent = prefix + (node.date ? `${node.date} – ${node.city}` : node.city);
+      document.getElementById('scrubber').value = state.progress;
+    }
+
+    function setPlaying(playing) {
+      state.isPlaying = playing;
+      document.getElementById('playIcon').classList.toggle('hidden', playing);
+      document.getElementById('pauseIcon').classList.toggle('hidden', !playing);
+      if (playing) {
+        state.manualPan = false;
+        if (state.phase === 'finaleHold' || (state.progress >= routeNodes.length - 1 && state.phase === 'travel')) {
+          state.progress = 0;
+          state.phase = 'travel';
+          state.triggeredPhotoNodes.clear();
+          state.triggeredWaitNodes.clear();
+          state.waitTimer = 0;
+          state.activePhotoNodeIdx = -1;
+          state.finaleTimer = 0;
+        }
+        state.lastFrameTime = performance.now();
+      }
+      markDirty();
+    }
+
+    function updateExportProgress(pct) {
+      document.getElementById('exportProgressBar').style.width = `${pct}%`;
+      document.getElementById('exportProgressLabel').textContent = `${pct}%`;
+      document.getElementById('recPercent').textContent = `REC ${pct}%`;
+    }
+
+    // =========================================================================
+    // 8. OFFLINE FRAME-BY-FRAME WEBCODECS MP4 EXPORT (UP TO 4K) + FALLBACK
+    // =========================================================================
+    function hasWebCodecs() {
+      return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof window.Mp4Muxer !== 'undefined';
+    }
+
+    async function pickWebCodecsVideoConfig(w, h, fps) {
+      if (!hasWebCodecs()) return null;
+      const ew = w & ~1;
+      const eh = h & ~1;
+      const bitrate = ew * eh >= 3840 * 2160 ? 28_000_000 : ew * eh >= 1080 * 1920 ? 12_000_000 : 8_000_000;
+      const codecs = ew * eh > 1920 * 1080
+        ? ['avc1.640033', 'avc1.640034', 'avc1.4d0033', 'avc1.420033', 'avc1.640032']
+        : ['avc1.640028', 'avc1.4d0028', 'avc1.420028', 'avc1.42001f'];
+      for (const codec of codecs) {
+        const cfg = { codec, width: ew, height: eh, bitrate, framerate: fps };
+        try {
+          const res = await VideoEncoder.isConfigSupported(cfg);
+          if (res && res.supported) return res.config || cfg;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function pickMimeType(pref) {
+      const mp4 = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
+      const webm = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const list = pref === 'webm' ? webm : [...mp4, ...webm];
+      if (typeof MediaRecorder === 'undefined') return '';
+      return list.find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    function updateCodecNote() {
+      const el = document.getElementById('codecSupportNote');
+      if (!el) return;
+      if (state.exportFormat !== 'webm' && hasWebCodecs()) {
+        el.textContent = 'Frame-für-Frame MP4 (WebCodecs, 100 % flüssig bis 4K)';
+        return;
+      }
+      const mime = pickMimeType(state.exportFormat);
+      el.textContent = mime
+        ? `Fallback Echtzeit ${mime.startsWith('video/mp4') ? 'MP4' : 'WebM'} (${mime.split(';')[0]})`
+        : 'Kein unterstützter Video-Codec verfügbar.';
+    }
+
+    function downloadExportBlob(blob, ext, w, h) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const orient = w < h ? 'Hochformat' : (w > h ? 'Querformat' : 'Quadrat');
+      a.download = `reise-karte-${orient}-${w}x${h}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showToast(`Fertig! ${a.download} (${(blob.size / (1024 * 1024)).toFixed(1)} MB)`, 4500);
+    }
+
+    async function exportWebCodecs(w, h, fps, timeline) {
+      const vCfg = await pickWebCodecsVideoConfig(w, h, fps);
+      if (!vCfg) return false;
+
+      const modal = document.getElementById('exportModal');
+      const fill = document.getElementById('exportProgressFill');
+      const pctEl = document.getElementById('exportProgressPct');
+      const timeEl = document.getElementById('exportProgressTime');
+      const stEl = document.getElementById('exportModalStatus');
+
+      state.exportCancel = false;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      fill.style.width = '0%';
+      pctEl.textContent = '0%';
+
+      const totalFrames = Math.max(1, Math.ceil(timeline.totalDuration * fps));
+      timeEl.textContent = `Frame 0 / ${totalFrames}`;
+
+      const target = new window.Mp4Muxer.ArrayBufferTarget();
+      const muxer = new window.Mp4Muxer.Muxer({
+        target,
+        video: { codec: 'avc', width: vCfg.width, height: vCfg.height },
+        fastStart: 'in-memory',
+        firstTimestampBehavior: 'offset'
+      });
+
+      let encErr = null;
+      const vEnc = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: (e) => { encErr = e; }
+      });
+      vEnc.configure(vCfg);
+
+      const expC = document.createElement('canvas');
+      expC.width = vCfg.width;
+      expC.height = vCfg.height;
+      const expCtx = expC.getContext('2d');
+      const scale = Math.min(expC.width, expC.height) / 720;
+      const frameDurUs = Math.round(1_000_000 / fps);
+      const keyEvery = Math.max(15, fps * 2);
+      const t0 = performance.now();
+      const styleDef = MAP_STYLES[state.mapStyle] || MAP_STYLES.topo;
+
+      for (let i = 0; i < totalFrames; i++) {
+        if (state.exportCancel || encErr) break;
+        const snap = evaluateTimelineAtTime(i / fps, timeline);
+        const renderZoom = snap.camZoom + Math.log2(scale);
+
+        // Ensure crisp tiles matching the configured label size are loaded before encoding
+        await waitForVisibleTiles(state.mapStyle, false, snap.camLat, snap.camLng, renderZoom, expC.width, expC.height, 4500, scale);
+        if (styleDef.refUrl && state.showPergamentLabels) {
+          await waitForVisibleTiles(state.mapStyle, true, snap.camLat, snap.camLng, renderZoom, expC.width, expC.height, 3000, scale);
+        }
+
+        renderScene(expCtx, expC.width, expC.height, snap);
+
+        const frame = new VideoFrame(expC, {
+          timestamp: Math.round((i * 1_000_000) / fps),
+          duration: frameDurUs
+        });
+        vEnc.encode(frame, { keyFrame: i % keyEvery === 0 });
+        frame.close();
+
+        while (vEnc.encodeQueueSize > 6) {
+          await new Promise((r) => setTimeout(r, 6));
+        }
+
+        if (i % 2 === 0 || i === totalFrames - 1) {
+          ctx.drawImage(expC, 0, 0, canvas.width, canvas.height);
+          const pct = ((i + 1) / totalFrames) * 100;
+          const rate = ((i + 1) / Math.max(0.2, (performance.now() - t0) / 1000)).toFixed(1);
+          fill.style.width = `${pct.toFixed(1)}%`;
+          pctEl.textContent = `${Math.round(pct)}%`;
+          timeEl.textContent = `Frame ${i + 1} / ${totalFrames} (${rate} fps)`;
+          stEl.textContent = `Rendere ${vCfg.width}×${vCfg.height} @ ${fps} fps (Offline MP4)…`;
+          updateExportProgress(Math.round(pct));
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+
+      if (vEnc.state === 'configured') {
+        try { await vEnc.flush(); } catch (e) { encErr = encErr || e; }
+        vEnc.close();
+      }
+
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      markDirty();
+
+      if (state.exportCancel) {
+        showToast('Export abgebrochen.', 2800);
+        return true;
+      }
+      if (encErr) {
+        console.warn('WebCodecs error:', encErr);
+        return false;
+      }
+
+      muxer.finalize();
+      downloadExportBlob(new Blob([target.buffer], { type: 'video/mp4' }), 'mp4', vCfg.width, vCfg.height);
+      return true;
+    }
+
+    async function exportMediaRecorder(w, h, fps, timeline) {
+      const mimeType = pickMimeType(state.exportFormat);
+      if (!mimeType) {
+        showToast('Kein unterstützter Video-Codec im Browser gefunden.', 4500);
+        return;
+      }
+
+      const ew = w & ~1;
+      const eh = h & ~1;
+      const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const expC = document.createElement('canvas');
+      expC.width = ew;
+      expC.height = eh;
+      const expCtx = expC.getContext('2d');
+      const scale = Math.min(ew, eh) / 720;
+
+      const snap0 = evaluateTimelineAtTime(0, timeline);
+      await waitForVisibleTiles(state.mapStyle, false, snap0.camLat, snap0.camLng, snap0.camZoom + Math.log2(scale), ew, eh, 4500, scale);
+      renderScene(expCtx, ew, eh, snap0);
+
+      const stream = expC.captureStream(fps);
+      const bitrate = ew * eh >= 3840 * 2160 ? 24_000_000 : ew * eh >= 1080 * 1920 ? 12_000_000 : 8_000_000;
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      const modal = document.getElementById('exportModal');
+      const fill = document.getElementById('exportProgressFill');
+      const pctEl = document.getElementById('exportProgressPct');
+      const timeEl = document.getElementById('exportProgressTime');
+      const stEl = document.getElementById('exportModalStatus');
+
+      state.exportCancel = false;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      stEl.textContent = `Nehme ${ew}×${eh} @ ${fps} fps (${ext.toUpperCase()}) auf…`;
+
+      const finished = new Promise((resolve) => { mediaRecorder.onstop = resolve; });
+      mediaRecorder.start(200);
+
+      const startWall = performance.now();
+      await new Promise((resolve) => {
+        function step(now) {
+          if (state.exportCancel) { resolve(); return; }
+          const elapsed = Math.min(timeline.totalDuration, (now - startWall) / 1000);
+          const snap = evaluateTimelineAtTime(elapsed, timeline);
+          renderScene(expCtx, ew, eh, snap);
+          ctx.drawImage(expC, 0, 0, canvas.width, canvas.height);
+          const pct = Math.min(100, (elapsed / Math.max(0.1, timeline.totalDuration)) * 100);
+          fill.style.width = `${pct.toFixed(1)}%`;
+          pctEl.textContent = `${Math.round(pct)}%`;
+          timeEl.textContent = `${elapsed.toFixed(1)}s / ${timeline.totalDuration.toFixed(1)}s`;
+          updateExportProgress(Math.round(pct));
+          if (elapsed >= timeline.totalDuration) { resolve(); return; }
+          requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      });
+
+      if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      await finished;
+      stream.getTracks().forEach((t) => t.stop());
+
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      markDirty();
+
+      if (state.exportCancel) {
+        showToast('Export abgebrochen.', 2800);
+        return;
+      }
+
+      downloadExportBlob(new Blob(recordedChunks, { type: mimeType || 'video/webm' }), ext, ew, eh);
+    }
+
+    async function startVideoExport() {
+      if (state.isRecording) return;
+      if (!routeNodes.length) {
+        showToast('Bitte zuerst mindestens einen Ort anlegen.', 3200);
+        return;
+      }
+
+      setPlaying(false);
+      state.isRecording = true;
+      state.exportCancel = false;
+      document.getElementById('recBadge').classList.remove('hidden');
+      document.getElementById('recBadge').classList.add('flex');
+      document.getElementById('exportProgressBanner').classList.remove('hidden');
+      document.getElementById('exportBtnText').textContent = 'Export läuft…';
+
+      const timeline = computeExportTimeline();
+      const w = state.exportWidth;
+      const h = state.exportHeight;
+      const fps = state.exportFps;
+
+      try {
+        let done = false;
+        if (state.exportFormat !== 'webm' && hasWebCodecs()) {
+          done = await exportWebCodecs(w, h, fps, timeline);
+        }
+        if (!done && !state.exportCancel) {
+          await exportMediaRecorder(w, h, fps, timeline);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Export fehlgeschlagen: ' + err.message, 4500);
+      } finally {
+        state.isRecording = false;
+        document.getElementById('recBadge').classList.add('hidden');
+        document.getElementById('recBadge').classList.remove('flex');
+        document.getElementById('exportProgressBanner').classList.add('hidden');
+        document.getElementById('exportBtnText').textContent = 'Video exportieren';
+        document.getElementById('exportModal').classList.add('hidden');
+        document.getElementById('exportModal').classList.remove('flex');
+        markDirty();
+      }
+    }
+
+    function stopVideoExport() {
+      state.exportCancel = true;
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch (_) {}
+      }
+    }
+
+    // =========================================================================
+    // 9. OSM NOMINATIM GEOCODER FOR UNKNOWN LOCATIONS
+    // =========================================================================
+    async function geocodeMissingCities() {
+      const raw = document.getElementById('locationsTextarea').value;
+      const { missing } = parseTimelineText(raw);
+
+      if (missing.length === 0) {
+        showToast('Alle Orte in der Liste sind bereits bekannt!', 2800);
+        return;
+      }
+
+      const btn = document.getElementById('geocodeBtn');
+      const wrap = document.getElementById('geocodeProgressWrap');
+      const statusText = document.getElementById('geocodeStatusText');
+      const countText = document.getElementById('geocodeCountText');
+      const progressBar = document.getElementById('geocodeProgressBar');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
+      wrap.classList.remove('hidden');
+
+      let foundCount = 0;
+
+      for (let i = 0; i < missing.length; i++) {
+        const city = missing[i];
+        statusText.textContent = `Suche: ${city} ...`;
+        countText.textContent = `${i + 1} / ${missing.length}`;
+        progressBar.style.width = `${Math.round(((i + 1) / missing.length) * 100)}%`;
+
+        try {
+          let res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(city + ', Deutschland')}`,
+            { headers: { 'Accept-Language': 'de' } }
+          );
+          let data = res.ok ? await res.json() : [];
+
+          if (!data.length) {
+            res = await fetch(
+              `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(city)}`,
+              { headers: { 'Accept-Language': 'de' } }
+            );
+            data = res.ok ? await res.json() : [];
+          }
+
+          if (data.length > 0) {
+            const coords = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+            KNOWN_COORDS[city.toLowerCase()] = coords;
+            saveCustomCoord(city, coords);
+            foundCount++;
+          }
+        } catch (err) {
+          console.warn(`Geocoding fehlgeschlagen für "${city}":`, err);
+        }
+
+        // Respect Nominatim 1 req/sec rate limit
+        if (i < missing.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 1100));
+        }
+      }
+
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      statusText.textContent = `Fertig: ${foundCount} von ${missing.length} Orten gefunden.`;
+      showToast(`${foundCount} von ${missing.length} unbekannten Orten gefunden!`, 3500);
+
+      setTimeout(() => {
+        wrap.classList.add('hidden');
+        progressBar.style.width = '0%';
+      }, 2500);
+    }
+
+    // =========================================================================
+    // 9B. PHOTO POPUP MANAGER & DEMO PHOTO GENERATOR
+    // =========================================================================
+    function updatePhotoCountBadge() {
+      const count = stopPhotos.size;
+      const badge = document.getElementById('photoCountBadge');
+      if (badge) {
+        badge.textContent = `${count} ${count === 1 ? 'Foto' : 'Fotos'}`;
+      }
+      updateExportSummary();
+    }
+
+    function setStopPhoto(shootIndex, dataUrl, fileName) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          stopPhotos.set(shootIndex, { img, dataUrl, name: fileName });
+          updatePhotoCountBadge();
+          resolve(true);
+        };
+        img.onerror = () => resolve(false);
+        img.src = dataUrl;
+      });
+    }
+
+    function renderPhotoManagerList() {
+      const list = document.getElementById('photoStopsList');
+      if (!list) return;
+      list.innerHTML = '';
+
+      rawStops.forEach((stop, idx) => {
+        const shootIndex = idx + 1;
+        const assigned = stopPhotos.get(shootIndex);
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-3 p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800 hover:border-zinc-700 transition';
+
+        // Thumbnail preview
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'w-14 h-11 rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden shrink-0 flex items-center justify-center';
+        if (assigned) {
+          const img = document.createElement('img');
+          img.src = assigned.dataUrl;
+          img.alt = stop.city;
+          img.className = 'w-full h-full object-cover';
+          thumbWrap.appendChild(img);
+        } else {
+          thumbWrap.innerHTML = `<svg class="w-5 h-5 text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`;
+        }
+
+        // Info (built safely with textContent to avoid HTML injection)
+        const info = document.createElement('div');
+        info.className = 'flex-1 min-w-0';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-2';
+        const idxSpan = document.createElement('span');
+        idxSpan.className = 'text-[11px] font-mono text-amber-400';
+        idxSpan.textContent = `#${shootIndex}`;
+        const citySpan = document.createElement('span');
+        citySpan.className = 'text-xs font-semibold text-zinc-100 truncate';
+        citySpan.textContent = stop.city;
+        topRow.appendChild(idxSpan);
+        topRow.appendChild(citySpan);
+
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'text-[11px] text-zinc-400 truncate';
+        bottomRow.textContent = stop.date || 'Ohne Datum';
+        if (assigned) {
+          const sep = document.createTextNode(' · ');
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'text-emerald-400';
+          nameSpan.textContent = assigned.name;
+          bottomRow.appendChild(sep);
+          bottomRow.appendChild(nameSpan);
+        }
+
+        info.appendChild(topRow);
+        info.appendChild(bottomRow);
+
+        // Upload button
+        const uploadLabel = document.createElement('label');
+        uploadLabel.className = 'px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-medium text-zinc-200 cursor-pointer shrink-0 transition';
+        uploadLabel.textContent = assigned ? 'Ändern' : 'Foto wählen';
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/jpeg,image/png,image/webp';
+        fileInput.className = 'hidden';
+        fileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            await setStopPhoto(shootIndex, ev.target.result, file.name);
+            renderPhotoManagerList();
+          };
+          reader.readAsDataURL(file);
+        });
+        uploadLabel.appendChild(fileInput);
+
+        row.appendChild(thumbWrap);
+        row.appendChild(info);
+        row.appendChild(uploadLabel);
+
+        // Remove button if assigned
+        if (assigned) {
+          const rmBtn = document.createElement('button');
+          rmBtn.className = 'p-1.5 rounded-lg bg-zinc-800 hover:bg-red-900/70 text-zinc-400 hover:text-red-200 transition shrink-0';
+          rmBtn.title = 'Foto entfernen';
+          rmBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+          rmBtn.addEventListener('click', () => {
+            stopPhotos.delete(shootIndex);
+            updatePhotoCountBadge();
+            renderPhotoManagerList();
+          });
+          row.appendChild(rmBtn);
+        }
+
+        list.appendChild(row);
+      });
+    }
+
+    function createDemoPhotoDataUrl(stop, paletteIdx) {
+      const palettes = [
+        ['#2c1810', '#8c3b2b', '#e8a87c'],
+        ['#1b263b', '#415a77', '#e0b1cb'],
+        ['#2d3a27', '#5c7a4d', '#d9c589'],
+        ['#3c1f2c', '#8f3d56', '#f2b880'],
+        ['#1e2d3a', '#3e6b89', '#d9a468'],
+        ['#362417', '#7c4d2b', '#e6c28b']
+      ];
+      const pal = palettes[paletteIdx % palettes.length];
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 360;
+      const g = c.getContext('2d');
+
+      // Sky gradient
+      const sky = g.createLinearGradient(0, 0, 0, 260);
+      sky.addColorStop(0, pal[0]);
+      sky.addColorStop(0.65, pal[1]);
+      sky.addColorStop(1, pal[2]);
+      g.fillStyle = sky;
+      g.fillRect(0, 0, 480, 360);
+
+      // Vintage sun
+      g.beginPath();
+      g.arc(340, 115, 42, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(255, 240, 200, 0.85)';
+      g.fill();
+
+      // Stylized hills / skyline silhouette
+      g.fillStyle = 'rgba(20, 14, 10, 0.65)';
+      g.beginPath();
+      g.moveTo(0, 360);
+      g.lineTo(0, 240);
+      g.quadraticCurveTo(120, 185, 240, 235);
+      g.quadraticCurveTo(360, 280, 480, 210);
+      g.lineTo(480, 360);
+      g.closePath();
+      g.fill();
+
+      // Subtle camera aperture watermark
+      g.strokeStyle = 'rgba(255, 245, 220, 0.25)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(240, 165, 52, 0, Math.PI * 2);
+      g.stroke();
+
+      // Label
+      g.fillStyle = '#fef3c7';
+      g.font = 'bold 28px Georgia, serif';
+      g.textAlign = 'center';
+      g.fillText(stop.city, 240, 295);
+
+      g.fillStyle = '#fde68a';
+      g.font = '600 16px Inter, sans-serif';
+      g.fillText(`Demo-Shooting · ${stop.date || '2026'}`, 240, 326);
+
+      return c.toDataURL('image/jpeg', 0.88);
+    }
+
+    async function generateDemoPhotos() {
+      if (!rawStops.length) return;
+      // Pick up to 6 spread-out stops including first & last
+      const indices = new Set([0, rawStops.length - 1]);
+      const step = Math.max(1, Math.floor(rawStops.length / 5));
+      for (let i = step; i < rawStops.length - 1; i += step) {
+        indices.add(i);
+      }
+
+      let count = 0;
+      for (const idx of indices) {
+        const stop = rawStops[idx];
+        const dataUrl = createDemoPhotoDataUrl(stop, count);
+        await setStopPhoto(idx + 1, dataUrl, `demo_${stop.city.toLowerCase().replace(/[^a-z0-9]/g, '_')}.jpg`);
+        count++;
+      }
+
+      renderPhotoManagerList();
+      showToast(`${count} Demo-Fotos für Stopps erzeugt!`, 3000);
+    }
+
+    function formatGermanDate(year, month, day) {
+      if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+      return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year}`;
+    }
+
+    function readAsciiString(view, offset, length) {
+      if (offset < 0 || offset + length > view.byteLength) return '';
+      let out = '';
+      for (let i = 0; i < length; i++) {
+        const ch = view.getUint8(offset + i);
+        if (ch === 0) break;
+        out += String.fromCharCode(ch);
+      }
+      return out;
+    }
+
+    function parseExifDateFromTiff(view, tiffStart) {
+      if (tiffStart < 0 || tiffStart + 8 > view.byteLength) return null;
+      const endianMark = view.getUint16(tiffStart, false);
+      let littleEndian;
+      if (endianMark === 0x4949) littleEndian = true;       // 'II'
+      else if (endianMark === 0x4d4d) littleEndian = false; // 'MM'
+      else return null;
+
+      if (view.getUint16(tiffStart + 2, littleEndian) !== 0x002a) return null;
+      const ifd0Offset = view.getUint32(tiffStart + 4, littleEndian);
+
+      const parseDateStr = (str) => {
+        const m = str && str.match(/^(\d{4})[:\-](\d{2})[:\-](\d{2})/);
+        if (!m) return null;
+        return formatGermanDate(parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10));
+      };
+
+      const readIfd = (relOffset) => {
+        const base = tiffStart + relOffset;
+        if (base < 0 || base + 2 > view.byteLength) return null;
+        const count = view.getUint16(base, littleEndian);
+        const found = { original: null, digitized: null, modified: null, exifIfdPtr: null };
+
+        for (let i = 0; i < count; i++) {
+          const entry = base + 2 + i * 12;
+          if (entry + 12 > view.byteLength) break;
+          const tag = view.getUint16(entry, littleEndian);
+          const type = view.getUint16(entry + 2, littleEndian);
+          const numValues = view.getUint32(entry + 4, littleEndian);
+
+          if (tag === 0x8769 && (type === 4 || type === 3)) {
+            found.exifIfdPtr = type === 4
+              ? view.getUint32(entry + 8, littleEndian)
+              : view.getUint16(entry + 8, littleEndian);
+          } else if (type === 2 && numValues >= 10 && numValues <= 32) {
+            const valOffset = numValues > 4
+              ? tiffStart + view.getUint32(entry + 8, littleEndian)
+              : entry + 8;
+            const dateStr = parseDateStr(readAsciiString(view, valOffset, numValues));
+            if (dateStr) {
+              if (tag === 0x9003) found.original = dateStr;
+              else if (tag === 0x9004) found.digitized = dateStr;
+              else if (tag === 0x0132) found.modified = dateStr;
+            }
+          }
+        }
+        return found;
+      };
+
+      const ifd0 = readIfd(ifd0Offset);
+      if (!ifd0) return null;
+      if (ifd0.exifIfdPtr !== null) {
+        const exif = readIfd(ifd0.exifIfdPtr);
+        if (exif && (exif.original || exif.digitized)) {
+          return exif.original || exif.digitized;
+        }
+      }
+      return ifd0.original || ifd0.digitized || ifd0.modified || null;
+    }
+
+    async function extractExifCreationDate(file) {
+      try {
+        // Read up to 256 KB header (covers JPEG APP1, PNG eXIf, WebP EXIF without loading full file)
+        const buf = await file.slice(0, 262144).arrayBuffer();
+        const view = new DataView(buf);
+        const len = view.byteLength;
+        if (len < 12) return null;
+
+        // 1. JPEG: starts with 0xFFD8
+        if (view.getUint16(0, false) === 0xffd8) {
+          let offset = 2;
+          while (offset + 4 <= len) {
+            const marker = view.getUint16(offset, false);
+            if (marker === 0xffda || marker === 0xffd9) break; // SOS / EOI
+            const segLen = view.getUint16(offset + 2, false);
+            if (segLen < 2) break;
+            if (marker === 0xffe1 && offset + 10 <= len) {
+              const header = readAsciiString(view, offset + 4, 6);
+              if (header === 'Exif') {
+                return parseExifDateFromTiff(view, offset + 10);
+              }
+            }
+            offset += 2 + segLen;
+          }
+          return null;
+        }
+
+        // 2. WebP: 'RIFF'....'WEBP' with 'EXIF' chunk
+        if (readAsciiString(view, 0, 4) === 'RIFF' && readAsciiString(view, 8, 4) === 'WEBP') {
+          let offset = 12;
+          while (offset + 8 <= len) {
+            const chunkId = readAsciiString(view, offset, 4);
+            const chunkSize = view.getUint32(offset + 4, true);
+            if (chunkId === 'EXIF') {
+              let tiffStart = offset + 8;
+              if (tiffStart + 6 <= len && readAsciiString(view, tiffStart, 4) === 'Exif') {
+                tiffStart += 6;
+              }
+              return parseExifDateFromTiff(view, tiffStart);
+            }
+            offset += 8 + chunkSize + (chunkSize & 1);
+          }
+          return null;
+        }
+
+        // 3. PNG: 89 50 4E 47 ... 'eXIf' chunk
+        if (view.getUint32(0, false) === 0x89504e47) {
+          let offset = 8;
+          while (offset + 12 <= len) {
+            const chunkLen = view.getUint32(offset, false);
+            const chunkType = readAsciiString(view, offset + 4, 4);
+            if (chunkType === 'eXIf') {
+              let tiffStart = offset + 8;
+              if (tiffStart + 6 <= len && readAsciiString(view, tiffStart, 4) === 'Exif') {
+                tiffStart += 6;
+              }
+              return parseExifDateFromTiff(view, tiffStart);
+            }
+            if (chunkType === 'IEND' || chunkType === 'IDAT') break;
+            offset += 12 + chunkLen;
+          }
+        }
+      } catch (err) {
+        console.warn('EXIF konnte nicht gelesen werden:', file.name, err);
+      }
+      return null;
+    }
+
+    function extractDateFromFilename(fileName) {
+      const de = fileName.match(/(?:^|\D)(\d{2})\.(\d{2})\.(\d{4})(?:\D|$)/);
+      if (de) {
+        const res = formatGermanDate(parseInt(de[3], 10), parseInt(de[2], 10), parseInt(de[1], 10));
+        if (res) return res;
+      }
+      const iso = fileName.match(/(?:^|\D)(\d{4})-(\d{2})-(\d{2})(?:\D|$)/);
+      if (iso) {
+        const res = formatGermanDate(parseInt(iso[1], 10), parseInt(iso[2], 10), parseInt(iso[3], 10));
+        if (res) return res;
+      }
+      const compact = fileName.match(/(?:^|\D)((?:19|20)\d{2})(\d{2})(\d{2})(?:\D|$)/);
+      if (compact) {
+        const res = formatGermanDate(parseInt(compact[1], 10), parseInt(compact[2], 10), parseInt(compact[3], 10));
+        if (res) return res;
+      }
+      return null;
+    }
+
+    function findStopIndexByDate(dateStr) {
+      if (!dateStr) return -1;
+      let firstMatch = -1;
+      for (let i = 0; i < rawStops.length; i++) {
+        if (rawStops[i].date === dateStr) {
+          if (!stopPhotos.has(i + 1)) return i; // Prefer unassigned stop on that date
+          if (firstMatch === -1) firstMatch = i;
+        }
+      }
+      return firstMatch;
+    }
+
+    async function handleMultiPhotoUpload(files) {
+      if (!files || !files.length) return;
+      const useFallbackEl = document.getElementById('useFileDateFallback');
+      const useFileDateFallback = !useFallbackEl || useFallbackEl.checked;
+
+      let matched = 0;
+      const stats = { exif: 0, filename: 0, fileDate: 0, city: 0 };
+
+      for (const file of files) {
+        let targetIdx = -1;
+        let matchSource = null;
+
+        // 1. EXIF Creation Date (DateTimeOriginal / DateTimeDigitized / DateTime)
+        const exifDate = await extractExifCreationDate(file);
+        if (exifDate) {
+          const idx = findStopIndexByDate(exifDate);
+          if (idx !== -1) {
+            targetIdx = idx;
+            matchSource = 'exif';
+          }
+        }
+
+        // 2. Date inside filename (DD.MM.YYYY / YYYY-MM-DD / YYYYMMDD)
+        if (targetIdx === -1) {
+          const nameDate = extractDateFromFilename(file.name);
+          if (nameDate) {
+            const idx = findStopIndexByDate(nameDate);
+            if (idx !== -1) {
+              targetIdx = idx;
+              matchSource = 'filename';
+            }
+          }
+        }
+
+        // 3. Optional fallback: file modification/creation timestamp (file.lastModified)
+        if (targetIdx === -1 && useFileDateFallback && file.lastModified) {
+          const dt = new Date(file.lastModified);
+          const fDate = formatGermanDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+          if (fDate) {
+            const idx = findStopIndexByDate(fDate);
+            if (idx !== -1) {
+              targetIdx = idx;
+              matchSource = 'fileDate';
+            }
+          }
+        }
+
+        // 4. Fallback: Match city name in filename
+        if (targetIdx === -1) {
+          const lower = file.name.toLowerCase();
+          for (let i = 0; i < rawStops.length; i++) {
+            const cityToken = rawStops[i].city.toLowerCase().split(/[\s\/(]/)[0];
+            if (cityToken.length >= 3 && lower.includes(cityToken) && !stopPhotos.has(i + 1)) {
+              targetIdx = i;
+              matchSource = 'city';
+              break;
+            }
+          }
+        }
+
+        if (targetIdx !== -1) {
+          const dataUrl = await new Promise((res) => {
+            const r = new FileReader();
+            r.onload = (e) => res(e.target.result);
+            r.onerror = () => res(null);
+            r.readAsDataURL(file);
+          });
+          if (dataUrl) {
+            await setStopPhoto(targetIdx + 1, dataUrl, file.name);
+            matched++;
+            if (matchSource) stats[matchSource]++;
+          }
+        }
+      }
+
+      renderPhotoManagerList();
+      if (matched > 0) {
+        const parts = [];
+        if (stats.exif) parts.push(`${stats.exif}× EXIF`);
+        if (stats.filename) parts.push(`${stats.filename}× Dateiname`);
+        if (stats.fileDate) parts.push(`${stats.fileDate}× Datei-Datum`);
+        if (stats.city) parts.push(`${stats.city}× Ort`);
+        showToast(`${matched} von ${files.length} Fotos zugeordnet (${parts.join(', ')})!`, 4200);
+      } else {
+        showToast('Keine Übereinstimmung gefunden (EXIF-Datum, Dateiname, Datei-Datum oder Ortsname).', 4200);
+      }
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS, CANVAS INTERACTION & INITIALIZATION
+    // =========================================================================
+    function bindEvents() {
+      // Sidebar toggle
+      document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        sb.classList.toggle('hidden');
+        setTimeout(resizeStage, 50);
+      });
+
+      // Helper to sync format pill buttons & resolution select
+      const syncFormatButtons = (fmt) => {
+        state.format = fmt;
+        document.querySelectorAll('.format-btn').forEach(b => {
+          const active = b.dataset.format === fmt;
+          b.className = active
+            ? 'format-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-red-700 text-white border border-red-500 transition'
+            : 'format-btn px-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition';
+        });
+      };
+
+      const applyResolutionValue = (val) => {
+        const [rw, rh] = val.split('x').map((n) => parseInt(n, 10));
+        if (!rw || !rh) return;
+        state.exportWidth = rw;
+        state.exportHeight = rh;
+        const r = rw / rh;
+        const fmt = Math.abs(r - 16 / 9) < 0.05 ? '16:9'
+          : Math.abs(r - 9 / 16) < 0.05 ? '9:16'
+          : Math.abs(r - 4 / 5) < 0.05 ? '4:5' : '1:1';
+        syncFormatButtons(fmt);
+        document.getElementById('resolutionSelect').value = val;
+        resizeStage();
+        updateExportSummary();
+      };
+
+      // Quick aspect switcher (preserves 4K / Full HD / HD tier when switching 16:9 <-> 9:16)
+      document.querySelectorAll('.format-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fmt = btn.dataset.format;
+          const is4K = Math.max(state.exportWidth, state.exportHeight) >= 3840;
+          const isHD = Math.max(state.exportWidth, state.exportHeight) <= 1280;
+          if (fmt === '16:9') {
+            applyResolutionValue(is4K ? '3840x2160' : (isHD ? '1280x720' : '1920x1080'));
+          } else if (fmt === '9:16') {
+            applyResolutionValue(is4K ? '2160x3840' : (isHD ? '720x1280' : '1080x1920'));
+          } else if (fmt === '4:5') {
+            applyResolutionValue('1080x1350');
+          } else {
+            applyResolutionValue('1080x1080');
+          }
+        });
+      });
+
+      document.getElementById('resolutionSelect').addEventListener('change', (e) => {
+        applyResolutionValue(e.target.value);
+      });
+
+      document.getElementById('fpsSelect').addEventListener('change', (e) => {
+        state.exportFps = parseInt(e.target.value, 10) || 30;
+        updateExportSummary();
+      });
+
+      document.getElementById('exportFormatSelect').addEventListener('change', (e) => {
+        state.exportFormat = e.target.value;
+        updateCodecNote();
+      });
+
+      document.getElementById('cancelExportBtn').addEventListener('click', () => {
+        stopVideoExport();
+      });
+
+      // Map Style Switcher
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mapStyle = btn.dataset.style;
+          document.querySelectorAll('.style-btn').forEach(b => {
+            const active = b.dataset.style === state.mapStyle;
+            b.className = active
+              ? 'style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-red-900/50 text-red-100 border border-red-500/70 transition flex items-center justify-between'
+              : 'style-btn text-left px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition flex items-center justify-between';
+          });
+          const styleDef = MAP_STYLES[state.mapStyle];
+          const wrap = document.getElementById('pergamentLabelsWrap');
+          if (styleDef && styleDef.refUrl) {
+            wrap.classList.remove('hidden');
+            wrap.classList.add('flex');
+          } else {
+            wrap.classList.add('hidden');
+            wrap.classList.remove('flex');
+          }
+          markDirty();
+        });
+      });
+
+      document.getElementById('pergamentLabelsToggle').addEventListener('change', (e) => {
+        state.showPergamentLabels = e.target.checked;
+        markDirty();
+      });
+
+      // Route Mode Switcher
+      document.querySelectorAll('.route-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.routeMode === btn.dataset.route) return;
+          state.routeMode = btn.dataset.route;
+          document.querySelectorAll('.route-btn').forEach(b => {
+            const active = b.dataset.route === state.routeMode;
+            b.className = active
+              ? 'route-btn py-2 px-2 rounded-lg text-xs font-medium bg-red-700 text-white border border-red-500 transition'
+              : 'route-btn py-2 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition';
+          });
+          setPlaying(false);
+          buildRouteData(rawStops);
+        });
+      });
+
+      // Sliders
+      document.getElementById('speedSlider').addEventListener('input', (e) => {
+        state.speed = parseFloat(e.target.value);
+        document.getElementById('speedVal').textContent = state.speed.toFixed(1) + 'x';
+        updateExportSummary();
+        markDirty();
+      });
+
+      document.getElementById('stopWaitSlider').addEventListener('input', (e) => {
+        state.stopWaitDuration = parseFloat(e.target.value);
+        document.getElementById('stopWaitVal').textContent = state.stopWaitDuration.toFixed(1) + ' s';
+        updateExportSummary();
+        markDirty();
+      });
+
+      const applyMapZoomFactor = (val) => {
+        const clamped = Math.max(0.5, Math.min(10.0, Math.round(val * 10) / 10));
+        state.mapZoomFactor = clamped;
+        document.getElementById('zoomFactorSlider').value = clamped.toFixed(1);
+        document.getElementById('zoomFactorVal').textContent = clamped.toFixed(1) + '×';
+        document.querySelectorAll('.zoomfactor-btn').forEach((b) => {
+          const active = Math.abs(parseFloat(b.dataset.zoomfactor) - clamped) < 0.01;
+          b.className = active
+            ? 'zoomfactor-btn py-1 rounded-md text-[10px] font-mono bg-red-700 text-white border border-red-500 transition'
+            : 'zoomfactor-btn py-1 rounded-md text-[10px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition';
+        });
+        if (routeNodes.length > 0 && (state.phase === 'travel' || state.phase === 'photo')) {
+          state.manualPan = false;
+          const cam = getCameraTarget(state.progress);
+          state.camLat = cam.lat;
+          state.camLng = cam.lng;
+          state.camZoom = cam.zoom;
+        }
+        markDirty();
+      };
+
+      document.getElementById('zoomFactorSlider').addEventListener('input', (e) => {
+        applyMapZoomFactor(parseFloat(e.target.value));
+      });
+
+      document.querySelectorAll('.zoomfactor-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyMapZoomFactor(parseFloat(btn.dataset.zoomfactor));
+        });
+      });
+
+      document.getElementById('zoomSlider').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        state.dynamicZoom = val / 100;
+        document.getElementById('zoomVal').textContent = val + '%';
+        markDirty();
+      });
+
+      document.getElementById('vintageSlider').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        state.vintageStrength = val / 100;
+        document.getElementById('vintageVal').textContent = val + '%';
+        markDirty();
+      });
+
+      document.getElementById('mapTextScaleSlider').addEventListener('input', (e) => {
+        state.mapTextScale = parseFloat(e.target.value);
+        document.getElementById('mapTextScaleVal').textContent = state.mapTextScale.toFixed(1) + '×';
+        markDirty();
+      });
+
+      document.getElementById('hudScaleSlider').addEventListener('input', (e) => {
+        state.hudScale = parseFloat(e.target.value);
+        document.getElementById('hudScaleVal').textContent = state.hudScale.toFixed(1) + '×';
+        markDirty();
+      });
+
+      document.getElementById('showFinaleToggle').addEventListener('change', (e) => {
+        state.showFinale = e.target.checked;
+        document.getElementById('finaleOptionsWrap').classList.toggle('opacity-45', !state.showFinale);
+        document.getElementById('finaleOptionsWrap').classList.toggle('pointer-events-none', !state.showFinale);
+        updateExportSummary();
+        markDirty();
+      });
+
+      document.getElementById('finaleZoomSlider').addEventListener('input', (e) => {
+        state.finaleZoomDuration = parseFloat(e.target.value);
+        document.getElementById('finaleZoomVal').textContent = state.finaleZoomDuration.toFixed(1) + ' s';
+        updateExportSummary();
+        markDirty();
+      });
+
+      document.getElementById('finaleHoldSlider').addEventListener('input', (e) => {
+        state.finaleHoldDuration = parseFloat(e.target.value);
+        document.getElementById('finaleHoldVal').textContent = state.finaleHoldDuration.toFixed(1) + ' s';
+        updateExportSummary();
+        markDirty();
+      });
+
+      document.getElementById('previewFinaleBtn').addEventListener('click', () => {
+        if (!routeNodes.length) return;
+        setPlaying(false);
+        state.progress = Math.max(0, routeNodes.length - 1);
+        state.manualPan = false;
+        state.phase = 'finaleHold';
+        state.activePhotoNodeIdx = -1;
+        const target = computeFinaleCamera(state.exportWidth, state.exportHeight);
+        state.camLat = target.lat;
+        state.camLng = target.lng;
+        state.camZoom = target.zoom;
+        updatePlaybackLabels();
+        markDirty();
+      });
+
+      document.getElementById('photoDurSlider').addEventListener('input', (e) => {
+        state.photoDuration = parseFloat(e.target.value);
+        document.getElementById('photoDurVal').textContent = state.photoDuration.toFixed(1) + ' s';
+        updateExportSummary();
+        markDirty();
+      });
+
+      // Trail Mode
+      document.querySelectorAll('.trail-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.trailMode = btn.dataset.trail;
+          document.querySelectorAll('.trail-btn').forEach(b => {
+            const active = b.dataset.trail === state.trailMode;
+            b.className = active
+              ? 'trail-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-red-700 text-white border border-red-500 transition'
+              : 'trail-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition';
+          });
+          markDirty();
+        });
+      });
+
+      // Route Line Color & Width
+      const applyRouteColor = (hex) => {
+        state.routeColor = hex;
+        document.getElementById('routeColorPicker').value = hex;
+        document.getElementById('routeColorVal').textContent = hex.toUpperCase();
+        document.querySelectorAll('.routecolor-btn').forEach((b) => {
+          const active = b.dataset.color.toLowerCase() === hex.toLowerCase();
+          b.className = active
+            ? 'routecolor-btn w-6 h-6 rounded-full border-2 border-white/90 transition'
+            : 'routecolor-btn w-6 h-6 rounded-full border border-zinc-600 transition';
+        });
+        markDirty();
+      };
+
+      document.getElementById('routeColorPicker').addEventListener('input', (e) => {
+        applyRouteColor(e.target.value);
+      });
+
+      document.querySelectorAll('.routecolor-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyRouteColor(btn.dataset.color);
+        });
+      });
+
+      document.getElementById('routeWidthSlider').addEventListener('input', (e) => {
+        state.routeWidth = parseFloat(e.target.value);
+        document.getElementById('routeWidthVal').textContent = state.routeWidth.toFixed(1) + ' px';
+        markDirty();
+      });
+
+      // Photo Size Selector
+      document.querySelectorAll('.photosize-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.photoSize = btn.dataset.photosize;
+          document.querySelectorAll('.photosize-btn').forEach(b => {
+            const active = b.dataset.photosize === state.photoSize;
+            b.className = active
+              ? 'photosize-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-red-700 text-white border border-red-500 transition'
+              : 'photosize-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 transition';
+          });
+          markDirty();
+        });
+      });
+
+      // Playback controls
+      document.getElementById('playPauseBtn').addEventListener('click', () => {
+        setPlaying(!state.isPlaying);
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        setPlaying(false);
+        state.progress = 0;
+        state.manualPan = false;
+        state.phase = 'travel';
+        state.photoTimer = 0;
+        state.waitTimer = 0;
+        state.triggeredWaitNodes.clear();
+        state.activePhotoNodeIdx = -1;
+        state.triggeredPhotoNodes.clear();
+        state.finaleTimer = 0;
+        const cam = getCameraTarget(0);
+        state.camLat = cam.lat;
+        state.camLng = cam.lng;
+        state.camZoom = cam.zoom;
+        updatePlaybackLabels();
+        markDirty();
+      });
+
+      document.getElementById('scrubber').addEventListener('input', (e) => {
+        setPlaying(false);
+        state.progress = parseFloat(e.target.value);
+        state.manualPan = false;
+        state.phase = 'travel';
+        state.waitTimer = 0;
+        state.triggeredWaitNodes.clear();
+        state.activePhotoNodeIdx = -1;
+        state.triggeredPhotoNodes.clear();
+        const cam = getCameraTarget(state.progress);
+        state.camLat = cam.lat;
+        state.camLng = cam.lng;
+        state.camZoom = cam.zoom;
+        updatePlaybackLabels();
+        markDirty();
+      });
+
+      // Export Video
+      document.getElementById('exportVideoBtn').addEventListener('click', () => {
+        if (state.isRecording) {
+          stopVideoExport();
+        } else {
+          startVideoExport();
+        }
+      });
+
+      // Locations Editor Modal
+      const editorModal = document.getElementById('editorModal');
+      const openEditor = () => {
+        editorModal.classList.remove('hidden');
+        editorModal.classList.add('flex');
+      };
+      const closeEditor = () => {
+        editorModal.classList.add('hidden');
+        editorModal.classList.remove('flex');
+      };
+
+      document.getElementById('openEditorBtn').addEventListener('click', openEditor);
+      document.getElementById('closeEditorBtn').addEventListener('click', closeEditor);
+      document.getElementById('cancelEditorBtn').addEventListener('click', closeEditor);
+      document.getElementById('geocodeBtn').addEventListener('click', geocodeMissingCities);
+
+      document.getElementById('applyLocationsBtn').addEventListener('click', async () => {
+        const applyBtn = document.getElementById('applyLocationsBtn');
+        const raw = document.getElementById('locationsTextarea').value;
+        let result = parseTimelineText(raw);
+
+        if (result.missing.length > 0) {
+          applyBtn.disabled = true;
+          applyBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          await geocodeMissingCities();
+          applyBtn.disabled = false;
+          applyBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          result = parseTimelineText(raw);
+        }
+
+        const { parsed, missing } = result;
+        if (!parsed.length) {
+          showToast('Keine gültigen Orte erkannt. Bitte Ortsnamen prüfen.', 3800);
+          return;
+        }
+        setPlaying(false);
+        buildRouteData(parsed);
+        closeEditor();
+        if (missing.length > 0) {
+          showToast(`${parsed.length} Termine geladen (${missing.length} unbekannte Orte übersprungen).`, 4000);
+        } else {
+          showToast(`${parsed.length} Shooting-Termine übernommen!`, 2800);
+        }
+        if (parsed.length > 1) {
+          setPlaying(true);
+        }
+      });
+
+      // Photo Manager Modal
+      const photoModal = document.getElementById('photoModal');
+      const openPhotoModal = () => {
+        renderPhotoManagerList();
+        photoModal.classList.remove('hidden');
+        photoModal.classList.add('flex');
+      };
+      const closePhotoModal = () => {
+        photoModal.classList.add('hidden');
+        photoModal.classList.remove('flex');
+      };
+
+      document.getElementById('openPhotoManagerBtn').addEventListener('click', openPhotoModal);
+      document.getElementById('closePhotoModalBtn').addEventListener('click', closePhotoModal);
+      document.getElementById('donePhotoModalBtn').addEventListener('click', closePhotoModal);
+      document.getElementById('generateDemoPhotosBtn').addEventListener('click', generateDemoPhotos);
+
+      document.getElementById('multiPhotoInput').addEventListener('change', (e) => {
+        handleMultiPhotoUpload(e.target.files);
+        e.target.value = '';
+      });
+
+      document.getElementById('clearAllPhotosBtn').addEventListener('click', () => {
+        stopPhotos.clear();
+        updatePhotoCountBadge();
+        renderPhotoManagerList();
+        showToast('Alle zugeordneten Fotos entfernt.', 2400);
+      });
+
+      // Interactive Canvas Pan & Zoom (Mouse + Touch) + Clickable @fs_fotografie HUD link
+      let isDragging = false;
+      let lastX = 0;
+      let lastY = 0;
+      let downX = 0;
+      let downY = 0;
+      let downOnIg = false;
+      let prevManualPan = false;
+
+      const isPointInIgLink = (clientX, clientY) => {
+        if (!lastHudIgRect || !canvas) return false;
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        const cx = (clientX - rect.left) * (canvas.width / rect.width);
+        const cy = (clientY - rect.top) * (canvas.height / rect.height);
+        return (
+          cx >= lastHudIgRect.x &&
+          cx <= lastHudIgRect.x + lastHudIgRect.w &&
+          cy >= lastHudIgRect.y &&
+          cy <= lastHudIgRect.y + lastHudIgRect.h
+        );
+      };
+
+      const panBy = (dx, dy) => {
+        const dpr = canvas.width / (canvas.clientWidth || 1);
+        const previewScale = Math.min(canvas.width, canvas.height) / 720;
+        const renderZoom = state.camZoom + Math.log2(previewScale);
+        const worldSize = TILE_SIZE * Math.pow(2, renderZoom);
+        const cx = lngToWorldX(state.camLng, renderZoom) - dx * dpr;
+        const cy = latToWorldY(state.camLat, renderZoom) - dy * dpr;
+
+        const rawLng = ((cx / worldSize) * 360) - 180;
+        state.camLng = ((((rawLng + 180) % 360) + 360) % 360) - 180;
+        const n = Math.PI - (2 * Math.PI * cy) / worldSize;
+        state.camLat = Math.max(-82, Math.min(82, (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))));
+        markDirty();
+      };
+
+      canvas.addEventListener('mousedown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+        downOnIg = isPointInIgLink(e.clientX, e.clientY);
+        prevManualPan = state.manualPan;
+        isDragging = true;
+        if (!downOnIg) state.manualPan = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) {
+          canvas.style.cursor = isPointInIgLink(e.clientX, e.clientY) ? 'pointer' : '';
+          return;
+        }
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 5) {
+          downOnIg = false;
+          state.manualPan = true;
+        }
+        panBy(e.clientX - lastX, e.clientY - lastY);
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (isDragging && downOnIg && Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+          state.manualPan = prevManualPan;
+          window.open('https://www.instagram.com/fs_fotografie/', '_blank', 'noopener,noreferrer');
+        }
+        isDragging = false;
+        downOnIg = false;
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        state.manualPan = true;
+        const delta = e.deltaY > 0 ? -0.35 : 0.35;
+        state.camZoom = Math.max(3.5, Math.min(16, state.camZoom + delta));
+        markDirty();
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          state.manualPan = true;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length !== 1) return;
+        panBy(e.touches[0].clientX - lastX, e.touches[0].clientY - lastY);
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', () => {
+        isDragging = false;
+      });
+
+      window.addEventListener('resize', resizeStage);
+    }
+
+    window.onload = function () {
+      canvas = document.getElementById('mainCanvas');
+      ctx = canvas.getContext('2d');
+
+      loadSavedCustomCoords();
+      document.getElementById('locationsTextarea').value = DEFAULT_RAW_TEXT;
+      const { parsed } = parseTimelineText(DEFAULT_RAW_TEXT);
+      buildRouteData(parsed);
+
+      bindEvents();
+      resizeStage();
+      updateCodecNote();
+      updateExportSummary();
+
+      state.lastFrameTime = performance.now();
+      markDirty();
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>
